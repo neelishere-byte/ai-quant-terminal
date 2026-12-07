@@ -90,7 +90,7 @@ th{color:var(--mint);font-weight:750;background:#101a2b}
  <h2>AI Quant Terminal</h2>
  <p>One workspace for historical market data, strategy research, backtesting and disciplined demo trading. Research-grade tools with live execution kept disabled.</p>
  <nav class="topnav" aria-label="Main navigation">
-  <a href="#market-dashboard">MARKETS</a><a href="#research-center">AI RESEARCH</a><a href="#performance-center">RESULTS</a><a href="#strategy-lab">BACKTESTING</a><a href="#paper-terminal">PAPER TRADING</a>
+  <a href="#market-dashboard">MARKETS</a><a href="#research-center">AI RESEARCH</a><a href="#performance-center">RESULTS</a><a href="#validation-report">RESEARCH REPORT</a><a href="#strategy-lab">BACKTESTING</a><a href="#paper-terminal">PAPER TRADING</a>
  </nav>
 </div>
 <div class="grid" id="overviewKpis">
@@ -169,6 +169,37 @@ th{color:var(--mint);font-weight:750;background:#101a2b}
   <div class="card"><div class="kpi-label">Profit Factor</div><div class="kpi-value" id="resultPF">—</div></div>
   <div class="card"><div class="kpi-label">Max Drawdown</div><div class="kpi-value" id="resultDrawdown">—</div></div>
  </div>
+ <section id="validation-report" class="card" style="margin-top:16px;border-color:#3a5877">
+  <div class="hero-kicker">RESEARCH VALIDATION · RECORDED SNAPSHOT</div>
+  <h3 style="margin-top:6px">Strategy Validation Report</h3>
+  <p class="muted">Recorded from completed GC=F historical research runs on 7 Dec 2026. These are saved report figures, not a live calculation; rerun the tests in Strategy Lab to refresh the results.</p>
+  <div class="grid">
+   <div class="card"><div class="kpi-label">ATR Breakout · Walk-forward</div><div class="kpi-value" style="color:var(--mint)">4 / 4</div><div class="kpi-sub">Profitable windows · avg +3.58%</div></div>
+   <div class="card"><div class="kpi-label">EMA + RSI · Walk-forward</div><div class="kpi-value">3 / 4</div><div class="kpi-sub">Profitable windows · avg +3.75%</div></div>
+   <div class="card"><div class="kpi-label">ATR · Rolling OOS</div><div class="kpi-value" style="color:var(--mint)">3 / 3</div><div class="kpi-sub">Positive test windows</div></div>
+   <div class="card"><div class="kpi-label">Cost scenarios</div><div class="kpi-value">24</div><div class="kpi-sub">Two strategies · three risk levels · four costs</div></div>
+  </div>
+  <h3>Walk-forward window comparison</h3>
+  <div style="overflow:auto"><table><thead><tr><th>Window</th><th>ATR Return</th><th>ATR Trades</th><th>EMA + RSI Return</th><th>EMA Trades</th></tr></thead><tbody>
+   <tr><td>2017–2020</td><td>+4.87%</td><td>11</td><td>+4.57%</td><td>12</td></tr>
+   <tr><td>2021–2022</td><td>+0.62%</td><td>3</td><td>−0.24%</td><td>9</td></tr>
+   <tr><td>2023–2024</td><td>+3.71%</td><td>4</td><td>+4.53%</td><td>5</td></tr>
+   <tr><td>2025–2026</td><td>+5.13%</td><td>8</td><td>+6.15%</td><td>7</td></tr>
+  </tbody></table></div>
+  <h3>Rolling out-of-sample windows</h3>
+  <div style="overflow:auto"><table><thead><tr><th>Test window</th><th>ATR selected parameters</th><th>ATR test</th><th>EMA + RSI test</th></tr></thead><tbody>
+   <tr><td>2021–2022</td><td>ATR 14 · Lookback 40 · SL 2x · TP 2R</td><td>+1.54% · PF 1.76</td><td>−1.08% · PF 0.73</td></tr>
+   <tr><td>2023–2024</td><td>ATR 14 · Lookback 40 · SL 2x · TP 2R</td><td>+3.52% · PF 2.38</td><td>+4.53% · PF 9.99</td></tr>
+   <tr><td>2025–2026</td><td>ATR 14 · Lookback 40 · SL 2x · TP 2R</td><td>+7.20% · PF 4.35</td><td>+6.15% · PF 4.83</td></tr>
+  </tbody></table></div>
+  <h3>Cost stress snapshot · 0.50% risk · 0.20% cost per side</h3>
+  <div style="overflow:auto"><table><thead><tr><th>Strategy</th><th>OOS return</th><th>Trades</th><th>Win rate</th><th>Profit factor</th><th>Max DD</th></tr></thead><tbody>
+   <tr><td>ATR Breakout</td><td>+8.60%</td><td>11</td><td>63.64%</td><td>4.72</td><td>−1.06%</td></tr>
+   <tr><td>EMA + RSI</td><td>+10.40%</td><td>12</td><td>66.67%</td><td>5.52</td><td>−1.55%</td></tr>
+  </tbody></table></div>
+  <div class="status" style="margin-bottom:0"><b>Research status:</b> ATR Breakout is the more consistent candidate across the supplied walk-forward windows. EMA + RSI had higher average walk-forward return and stronger result in the selected cost scenario. Evidence is limited by small trade counts. Research only — no live-trading recommendation.</div>
+  <p class="muted" style="margin-bottom:0">Important limitations: long-only GC=F research simulation; generic units; no live quotes or broker execution. Some tests exclude costs; the cost model is simplified and does not represent actual broker spreads, commissions, funding, taxes, liquidity or gap risk. Past results do not predict future performance.</p>
+ </section>
  <hr><b>Demo Account Snapshot</b>
  <div class="grid" id="paperResultCards">
   <div class="card"><div class="kpi-label">Virtual Balance</div><div class="kpi-value" id="resultPaperBalance">—</div></div>
