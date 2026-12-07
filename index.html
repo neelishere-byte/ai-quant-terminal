@@ -154,7 +154,7 @@ footer{text-align:center;color:#9aabc4;padding:25px;font-size:12px}
   <div><label>Daily loss limit (%)</label><input id="paperDaily" type="number" value="2" min="0.1" step="0.1"></div>
   <div><label>Max drawdown limit (%)</label><input id="paperDD" type="number" value="10" min="0.1" step="0.1"></div>
  </div>
- <div class="row" style="margin-top:12px"><button id="paperValidateRisk" type="button">Validate Order Risk (No Order)</button><button id="paperSubmit" type="button">Place Demo Order</button><button id="paperCheck" type="button">Check Latest Candle (fills / SL / TP)</button><button id="paperReset" type="button">Reset Demo Account</button></div>
+ <div class="row" style="margin-top:12px"><button id="paperAutoStops" type="button">Auto Set SL / TP (ATR)</button><button id="paperValidateRisk" type="button">Validate Order Risk (No Order)</button><button id="paperSubmit" type="button">Place Demo Order</button><button id="paperCheck" type="button">Check Latest Candle (fills / SL / TP)</button><button id="paperReset" type="button">Reset Demo Account</button></div>
  <div id="paperStatus" class="status">Load historical market data first. Demo account is stored in this browser.</div>
  <div id="paperStats" class="grid"></div>
  <h3>Open Positions / Pending Orders</h3><div id="paperOpen" style="overflow:auto"></div>
@@ -694,6 +694,22 @@ document.getElementById("paperSubmit").addEventListener("click",()=>{
   }else{paperOpen(side,qty,px,sl,tp);document.getElementById("paperStatus").textContent="Demo market order simulated at latest historical close with spread/slippage and fee.";}
   paperLastSubmitKey=key;paperLastSubmitAt=now;pRender();
  }catch(e){document.getElementById("paperStatus").textContent=e.message;}
+});
+document.getElementById("paperAutoStops").addEventListener("click",()=>{
+ try{
+  if(candleData.length<16)throw new Error("Auto SL/TP ke liye kam se kam 16 historical candles load karein.");
+  const side=document.getElementById("paperSide").value,type=document.getElementById("paperType").value;
+  const marketPrice=paperPrice(),ref=type==="LIMIT"?pnum("paperLimit"):marketPrice;
+  if(!(Number.isFinite(ref)&&ref>0))throw new Error(type==="LIMIT"?"Pehle valid Limit Price enter karein.":"Historical Reference Price load karein.");
+  const atr=calcATR(candleData,14,candleData.length-1);
+  if(!(Number.isFinite(atr)&&atr>0))throw new Error("Latest ATR calculate nahi hua.");
+  const distance=atr*1.5,dir=side==="BUY"?1:-1;
+  const sl=ref-dir*distance,tp=ref+dir*distance*2;
+  if(!(sl>0&&tp>0))throw new Error("Calculated levels invalid hain; data check karein.");
+  document.getElementById("paperSL").value=sl.toFixed(2);
+  document.getElementById("paperTP").value=tp.toFixed(2);
+  document.getElementById("paperStatus").textContent="ATR levels set — "+side+" | Reference: $"+money(ref)+" | ATR(14): $"+money(atr)+" | SL: $"+money(sl)+" | TP: $"+money(tp)+" | Planned reward:risk = 2:1. Validate Order Risk (No Order) dabayein. Koi order place nahi hua.";
+ }catch(e){document.getElementById("paperStatus").textContent="Auto SL/TP nahi laga: "+e.message;}
 });
 document.getElementById("paperCalcQty").addEventListener("click",()=>{
  try{
