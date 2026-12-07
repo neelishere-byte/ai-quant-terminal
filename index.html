@@ -81,6 +81,8 @@ footer{text-align:center;color:var(--muted);padding:30px 15px;font-size:12px;bor
  <div class="card"><div class="kpi-label">Historical Dataset</div><div class="kpi-value" id="overviewCandles">Loading</div><div class="kpi-sub" id="overviewDate">Published market data</div></div>
  <div class="card"><div class="kpi-label">Paper Equity</div><div class="kpi-value" id="overviewEquity">—</div><div class="kpi-sub">Virtual account only</div></div>
  <div class="card"><div class="kpi-label">Open Positions</div><div class="kpi-value" id="overviewPositions">—</div><div class="kpi-sub">Demo account</div></div>
+ <div class="card"><div class="kpi-label">Datasets Available</div><div class="kpi-value" id="overviewDatasets">—</div><div class="kpi-sub">Published historical series</div></div>
+ <div class="card"><div class="kpi-label">Quote Mode</div><div class="kpi-value">HISTORICAL</div><div class="kpi-sub">No live prices or orders</div></div>
 </div>
 
 <h2 id="market-dashboard">Market Dashboard</h2>
@@ -325,6 +327,8 @@ function updateTerminalOverview(){
  const candleEl=document.getElementById("overviewCandles"),dateEl=document.getElementById("overviewDate");
  const keys=Object.keys(dashboardMarketData||{});let count=0,latest="";
  keys.forEach(k=>{const rows=dashboardMarketData[k]?.candles||[];count+=rows.length;if(rows.length){const d=rows[rows.length-1].date;if(d>latest)latest=d;}});
+ const datasetCount=keys.filter(k=>Array.isArray(dashboardMarketData[k]?.candles)&&dashboardMarketData[k].candles.length).length;
+ const dsEl=document.getElementById("overviewDatasets");if(dsEl)dsEl.textContent=String(datasetCount);
  if(candleEl)candleEl.textContent=count?count.toLocaleString()+" rows":"Not loaded";
  if(dateEl)dateEl.textContent=latest?"Latest published candle "+latest:"Historical data status";
  if(typeof paper!=="undefined"){
