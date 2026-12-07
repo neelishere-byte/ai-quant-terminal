@@ -229,7 +229,7 @@ footer{text-align:center;color:var(--muted);padding:30px 15px;font-size:12px;bor
  <div id="paperStatus" class="status">Load historical market data first. Demo account is stored in this browser.</div>
  <div id="paperStats" class="grid"></div>
  <h3>Open Positions / Pending Orders</h3><div id="paperOpen" style="overflow:auto"></div>
- <h3>Closed Trade History</h3><div id="paperHistory" style="overflow:auto"></div>
+ <div class="row" style="align-items:center;justify-content:space-between;gap:10px"><h3>Closed Trade History</h3><button id="exportPaperHistory" type="button">Export Trade History CSV</button></div><div id="paperHistory" style="overflow:auto"></div>
  <h3>Risk Management Audit Simulator — Daily Loss Limit (No Account Impact)</h3>
  <p class="muted">Independent hypothetical test. Enter realized daily P&amp;L for up to three closed trades. The simulator checks whether a new entry is blocked once the configured daily loss threshold is reached. It does not change the Demo Account.</p>
  <div class="grid">
@@ -1018,6 +1018,16 @@ document.getElementById("resetSLTest").addEventListener("click",()=>{
  const vals={slTestSide:"BUY",slTestEntry:"3645.69",slTestSL:"3600",slTestTP:"3730",slTestOpen:"3640",slTestHigh:"3650",slTestLow:"3595",slTestClose:"3642"};
  Object.entries(vals).forEach(([id,v])=>document.getElementById(id).value=v);
  document.getElementById("slTestResult").textContent="Default example restored. Run test to see the simulated result.";
+});
+document.getElementById("exportPaperHistory").addEventListener("click",()=>{
+ if(!paper.history.length){document.getElementById("paperStatus").textContent="No closed trades to export yet.";return;}
+ const columns=["date","side","qty","entry","exit","pnl","reason"];
+ const cell=v=>{let x=String(v??"");if(/^[=+@\\-]/.test(x))x="'"+x;return '"'+x.replace(/"/g,'""')+'"';};
+ const csv=[columns.join(","),...paper.history.map(t=>columns.map(k=>cell(t[k])).join(","))].join("\\r\\n");
+ const blob=new Blob(["\\uFEFF"+csv],{type:"text/csv;charset=utf-8;"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="ai-quant-paper-trade-history.csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+ document.getElementById("paperStatus").textContent="Trade history CSV exported. Demo account unchanged.";
 });
 pRender();
 
