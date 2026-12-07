@@ -206,6 +206,9 @@ footer{text-align:center;color:var(--muted);padding:30px 15px;font-size:12px;bor
   <div id="btResults" class="grid"></div>
   <div id="btTrades"></div>
   <button id="downloadTrades" type="button" style="display:none">Download trades CSV</button>
+  <hr style="border-color:#293b57;margin:22px 0">
+  <div class="row" style="align-items:center;justify-content:space-between;gap:10px"><div><h3>Backtest Run History</h3><p class="muted">Recent backtest summaries saved in this browser. Separate from the Demo Account.</p></div><button id="exportBacktestHistory" type="button">Export Backtest Summary CSV</button></div>
+  <div id="backtestHistoryTable" style="overflow:auto"><p class="muted">No saved backtest runs yet.</p></div>
 </div>
 
 <h2 id="paper-terminal">Paper Trading Engine — Demo Only</h2>
@@ -304,6 +307,20 @@ let watch=["RELIANCE","BTCUSD","EURUSD","XAUUSD","NIFTY50"];
 let points=Array.from({length:45},(_,i)=>100+Math.sin(i/3)*5+i*.2);
 let dashboardMarketData={};
 const dashboardSymbolKeys={"BTCUSD":"bitcoin","XAUUSD":"gold_spot","XAGUSD":"silver","WTI":"crude_oil","NIFTY50":"nifty50","GOLD FUT":"gold_futures"};
+function renderBacktestHistory(){
+ const el=document.getElementById("backtestHistoryTable");if(!el)return;
+ if(!backtestRunHistory.length){el.innerHTML='<p class="muted">No saved backtest runs yet. Run ATR or EMA + RSI backtest.</p>';return;}
+ const esc=v=>String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+ el.innerHTML='<table style="width:100%;border-collapse:collapse;text-align:left"><tr><th>Run time</th><th>Market</th><th>Strategy</th><th>Return</th><th>Trades</th><th>Win rate</th><th>Profit factor</th><th>Max DD</th><th>Period</th></tr>'+backtestRunHistory.map(r=>'<tr><td>'+esc(r.updatedAt?new Date(r.updatedAt).toLocaleString():"—")+'</td><td>'+esc(r.symbol||"CSV")+'</td><td>'+esc(r.strategy)+'</td><td>'+Number(r.returnPct).toFixed(2)+'%</td><td>'+Number(r.trades)+'</td><td>'+Number(r.winRate).toFixed(1)+'%</td><td>'+((r.pf===Infinity)?"∞":Number(r.pf).toFixed(2))+'</td><td>'+Number(r.maxDD).toFixed(2)+'%</td><td>'+esc(r.period)+'</td></tr>').join("")+'</table>';
+}
+document.getElementById("exportBacktestHistory")?.addEventListener("click",()=>{
+ if(!backtestRunHistory.length){const el=document.getElementById("btStatus");if(el)el.textContent="No saved backtest history to export.";return;}
+ const cols=["updatedAt","symbol","strategy","returnPct","trades","winRate","pf","maxDD","candles","period"];
+ const cell=v=>{let x=String(v??"");if(/^[=+@\\-]/.test(x))x="'"+x;return '"'+x.replace(/"/g,'""')+'"';};
+ const csv=[cols.join(","),...backtestRunHistory.map(r=>cols.map(k=>cell(r[k]===Infinity?"Infinity":r[k])).join(","))].join("\\r\\n");
+ const blob=new Blob(["\\uFEFF"+csv],{type:"text/csv;charset=utf-8;"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="ai-quant-backtest-history.csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+});
 function updatePerformanceCenter(){
  const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
  if(latestBacktestSummary){
@@ -447,6 +464,7 @@ loadDashboardMarketData();
 
 let candleData = [], lastTrades = [];
 let latestBacktestSummary=(()=>{try{return JSON.parse(localStorage.getItem("aqt_latest_backtest")||"null");}catch(e){return null;}})();
+let backtestRunHistory=(()=>{try{const x=JSON.parse(localStorage.getItem("aqt_backtest_history")||"[]");return Array.isArray(x)?x:[];}catch(e){return [];}})();
 function parseCSV(text){
   const lines=text.trim().split(/\r?\n/); if(lines.length<30) throw new Error("CSV mein kam se kam 30 candle rows honi chahiye.");
   const headers=lines[0].split(",").map(x=>x.trim().toLowerCase().replace(/[^a-z]/g,""));
@@ -492,8 +510,10 @@ function runLocalBacktest(mode){
  lastTrades=trades;
  const metrics=[["Final capital",equity.toFixed(2)],["Net return",ret.toFixed(2)+"%"],["Trades",trades.length],["Win rate",wr.toFixed(1)+"%"],["Profit factor",Number.isFinite(pf)?pf.toFixed(2):"∞"],["Max drawdown",maxDD.toFixed(2)+"%"]];
  document.getElementById("btResults").innerHTML=metrics.map(x=>'<div class="card"><small>'+x[0]+'</small><div class="price">'+x[1]+'</div></div>').join("");
- latestBacktestSummary={strategy:mode==="ATR"?"ATR Breakout":"EMA + RSI",returnPct:ret,trades:trades.length,winRate:wr,pf,maxDD,candles:d.length,period:d[0].date+" to "+d[d.length-1].date,updatedAt:new Date().toISOString()};
- try{localStorage.setItem("aqt_latest_backtest",JSON.stringify(latestBacktestSummary));}catch(e){}
+ latestBacktestSummary={strategy:mode==="ATR"?"ATR Breakout":"EMA + RSI",returnPct:ret,trades:trades.length,winRate:wr,pf,maxDD,candles:d.length,period:d[0].date+" to "+d[d.length-1].date,updatedAt:new Date().toISOString(),symbol:document.getElementById("autoSymbol")?.value||"CSV"};
+ backtestRunHistory.unshift(latestBacktestSummary);backtestRunHistory=backtestRunHistory.slice(0,25);
+ try{localStorage.setItem("aqt_latest_backtest",JSON.stringify(latestBacktestSummary));localStorage.setItem("aqt_backtest_history",JSON.stringify(backtestRunHistory));}catch(e){}
+ renderBacktestHistory();
  updatePerformanceCenter();
  document.getElementById("btStatus").textContent=mode+" backtest complete | "+d.length+" candles | "+d[0].date+" to "+d[d.length-1].date+" | Bars checked: "+barsChecked+" | Signals: "+signalsFound+" | Valid ATR: "+atrValid+" | Trades: "+trades.length+" | Long-only, no fees/slippage.";
  document.getElementById("btTrades").innerHTML="<p><b>Signal Diagnostics</b></p><div class=\"grid\"><div class=\"card\"><small>Bars checked</small><div class=\"price\">"+barsChecked+"</div></div><div class=\"card\"><small>"+(mode==="ATR"?"Breakout signals":"EMA + RSI signals")+"</small><div class=\"price\">"+signalsFound+"</div></div><div class=\"card\"><small>Valid ATR bars</small><div class=\"price\">"+atrValid+"</div></div><div class=\"card\"><small>Executed trades</small><div class=\"price\">"+trades.length+"</div></div></div><p><b>Recent trades</b></p>"+(trades.length?'<div style="overflow:auto"><table style="width:100%;text-align:left;border-collapse:collapse"><tr><th>Date</th><th>Side</th><th>Entry</th><th>Exit</th><th>P/L</th><th>Reason</th></tr>'+trades.slice(-10).reverse().map(t=>'<tr><td>'+t.date+'</td><td>'+t.side+'</td><td>'+t.entry.toFixed(4)+'</td><td>'+t.exit.toFixed(4)+'</td><td>'+t.pnl.toFixed(2)+'</td><td>'+t.reason+'</td></tr>').join("")+'</table></div>':"<p>No trades in this sample.</p>");
