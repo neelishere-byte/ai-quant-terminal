@@ -42,6 +42,8 @@ td input{min-width:78px;margin:0;padding:8px}
 #btTrades,#validationResults,#robustnessResults,#walkForwardResults,#rollingWFResults{overflow-x:auto}
 #btResults .card{border-top:2px solid rgba(108,231,181,.55)}
 #paperStats .card{border-top:2px solid rgba(120,169,255,.6)}
+#latestBacktestCards .card,#paperResultCards .card{padding:14px;background:rgba(8,17,30,.62)}
+#latestBacktestCards .kpi-value,#paperResultCards .kpi-value{font-size:20px}
 #watchlist .symbol{flex:0 0 auto}
 footer{text-align:center;color:var(--muted);padding:30px 15px;font-size:12px;border-top:1px solid var(--line)}
 .hero{background:linear-gradient(115deg,rgba(26,52,79,.96),rgba(14,27,45,.96));border:1px solid #34506f;border-radius:18px;padding:23px;margin:8px 0 20px}
@@ -71,7 +73,7 @@ footer{text-align:center;color:var(--muted);padding:30px 15px;font-size:12px;bor
  <h2>AI Quant Terminal</h2>
  <p>One workspace for historical market data, strategy research, backtesting and disciplined demo trading. Research-grade tools with live execution kept disabled.</p>
  <nav class="topnav" aria-label="Main navigation">
-  <a href="#market-dashboard">MARKETS</a><a href="#research-center">AI RESEARCH</a><a href="#strategy-lab">BACKTESTING</a><a href="#paper-terminal">PAPER TRADING</a>
+  <a href="#market-dashboard">MARKETS</a><a href="#research-center">AI RESEARCH</a><a href="#performance-center">RESULTS</a><a href="#strategy-lab">BACKTESTING</a><a href="#paper-terminal">PAPER TRADING</a>
  </nav>
 </div>
 <div class="grid" id="overviewKpis">
@@ -124,6 +126,28 @@ footer{text-align:center;color:var(--muted);padding:30px 15px;font-size:12px;bor
 <div id="watchlist" class="row"></div>
 </div>
 
+<h2 id="performance-center">Performance &amp; Results Center</h2>
+<div class="card">
+ <div class="row" style="align-items:flex-start"><div><b>Strategy Backtest Snapshot</b><p class="muted">Latest run from this browser session. Run a backtest in Strategy Lab to populate these cards.</p></div><div id="resultRunStatus" class="muted">No backtest run yet</div></div>
+ <div class="grid" id="latestBacktestCards">
+  <div class="card"><div class="kpi-label">Strategy</div><div class="kpi-value" id="resultStrategy">—</div></div>
+  <div class="card"><div class="kpi-label">Net Return</div><div class="kpi-value" id="resultReturn">—</div></div>
+  <div class="card"><div class="kpi-label">Trades</div><div class="kpi-value" id="resultTrades">—</div></div>
+  <div class="card"><div class="kpi-label">Win Rate</div><div class="kpi-value" id="resultWinRate">—</div></div>
+  <div class="card"><div class="kpi-label">Profit Factor</div><div class="kpi-value" id="resultPF">—</div></div>
+  <div class="card"><div class="kpi-label">Max Drawdown</div><div class="kpi-value" id="resultDrawdown">—</div></div>
+ </div>
+ <hr><b>Demo Account Snapshot</b>
+ <div class="grid" id="paperResultCards">
+  <div class="card"><div class="kpi-label">Virtual Balance</div><div class="kpi-value" id="resultPaperBalance">—</div></div>
+  <div class="card"><div class="kpi-label">Equity</div><div class="kpi-value" id="resultPaperEquity">—</div></div>
+  <div class="card"><div class="kpi-label">Realized P&amp;L</div><div class="kpi-value" id="resultPaperRealized">—</div></div>
+  <div class="card"><div class="kpi-label">Unrealized P&amp;L</div><div class="kpi-value" id="resultPaperUnrealized">—</div></div>
+  <div class="card"><div class="kpi-label">Open Positions</div><div class="kpi-value" id="resultPaperPositions">—</div></div>
+  <div class="card"><div class="kpi-label">Closed Trades</div><div class="kpi-value" id="resultPaperTrades">—</div></div>
+ </div>
+ <p class="muted">Backtests are historical simulations and may exclude real-world fees, slippage, liquidity and contract specifications. Paper figures are virtual and stored in this browser only.</p>
+</div>
 <h2 id="research-center">AI Research Center</h2>
 <div class="grid">
 <div class="card"><b>Market Research</b><p class="muted">Historical price context and market dataset tools</p><span class="badge-lite">Research data</span></div>
@@ -278,6 +302,25 @@ let watch=["RELIANCE","BTCUSD","EURUSD","XAUUSD","NIFTY50"];
 let points=Array.from({length:45},(_,i)=>100+Math.sin(i/3)*5+i*.2);
 let dashboardMarketData={};
 const dashboardSymbolKeys={"BTCUSD":"bitcoin","XAUUSD":"gold_spot","XAGUSD":"silver","WTI":"crude_oil","NIFTY50":"nifty50","GOLD FUT":"gold_futures"};
+function updatePerformanceCenter(){
+ const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
+ if(latestBacktestSummary){
+  const r=latestBacktestSummary;
+  set("resultStrategy",r.strategy);
+  set("resultReturn",(r.returnPct>=0?"+":"")+r.returnPct.toFixed(2)+"%");
+  set("resultTrades",String(r.trades));set("resultWinRate",r.winRate.toFixed(1)+"%");
+  set("resultPF",Number.isFinite(r.pf)?r.pf.toFixed(2):(r.pf===Infinity?"∞":"0.00"));
+  set("resultDrawdown",r.maxDD.toFixed(2)+"%");
+  set("resultRunStatus",r.period+" · "+r.candles+" candles");
+ }
+ if(typeof paper!=="undefined"){
+  const realized=paper.history.reduce((a,t)=>a+(Number(t.pnl)||0),0);
+  set("resultPaperBalance","$"+money(paper.balance));set("resultPaperEquity","$"+money(pEquity()));
+  set("resultPaperRealized",(realized>=0?"+$":"-$")+money(Math.abs(realized)));
+  const u=pUnrealized();set("resultPaperUnrealized",(u>=0?"+$":"-$")+money(Math.abs(u)));
+  set("resultPaperPositions",String(paper.positions.length));set("resultPaperTrades",String(paper.history.length));
+ }
+}
 function updateTerminalOverview(){
  const candleEl=document.getElementById("overviewCandles"),dateEl=document.getElementById("overviewDate");
  const keys=Object.keys(dashboardMarketData||{});let count=0,latest="";
@@ -373,6 +416,7 @@ choose("RELIANCE","India Stocks","₹1,250");
 loadDashboardMarketData();
 
 let candleData = [], lastTrades = [];
+let latestBacktestSummary=null;
 function parseCSV(text){
   const lines=text.trim().split(/\r?\n/); if(lines.length<30) throw new Error("CSV mein kam se kam 30 candle rows honi chahiye.");
   const headers=lines[0].split(",").map(x=>x.trim().toLowerCase().replace(/[^a-z]/g,""));
@@ -418,6 +462,8 @@ function runLocalBacktest(mode){
  lastTrades=trades;
  const metrics=[["Final capital",equity.toFixed(2)],["Net return",ret.toFixed(2)+"%"],["Trades",trades.length],["Win rate",wr.toFixed(1)+"%"],["Profit factor",Number.isFinite(pf)?pf.toFixed(2):"∞"],["Max drawdown",maxDD.toFixed(2)+"%"]];
  document.getElementById("btResults").innerHTML=metrics.map(x=>'<div class="card"><small>'+x[0]+'</small><div class="price">'+x[1]+'</div></div>').join("");
+ latestBacktestSummary={strategy:mode==="ATR"?"ATR Breakout":"EMA + RSI",returnPct:ret,trades:trades.length,winRate:wr,pf,maxDD,candles:d.length,period:d[0].date+" to "+d[d.length-1].date};
+ updatePerformanceCenter();
  document.getElementById("btStatus").textContent=mode+" backtest complete | "+d.length+" candles | "+d[0].date+" to "+d[d.length-1].date+" | Bars checked: "+barsChecked+" | Signals: "+signalsFound+" | Valid ATR: "+atrValid+" | Trades: "+trades.length+" | Long-only, no fees/slippage.";
  document.getElementById("btTrades").innerHTML="<p><b>Signal Diagnostics</b></p><div class=\"grid\"><div class=\"card\"><small>Bars checked</small><div class=\"price\">"+barsChecked+"</div></div><div class=\"card\"><small>"+(mode==="ATR"?"Breakout signals":"EMA + RSI signals")+"</small><div class=\"price\">"+signalsFound+"</div></div><div class=\"card\"><small>Valid ATR bars</small><div class=\"price\">"+atrValid+"</div></div><div class=\"card\"><small>Executed trades</small><div class=\"price\">"+trades.length+"</div></div></div><p><b>Recent trades</b></p>"+(trades.length?'<div style="overflow:auto"><table style="width:100%;text-align:left;border-collapse:collapse"><tr><th>Date</th><th>Side</th><th>Entry</th><th>Exit</th><th>P/L</th><th>Reason</th></tr>'+trades.slice(-10).reverse().map(t=>'<tr><td>'+t.date+'</td><td>'+t.side+'</td><td>'+t.entry.toFixed(4)+'</td><td>'+t.exit.toFixed(4)+'</td><td>'+t.pnl.toFixed(2)+'</td><td>'+t.reason+'</td></tr>').join("")+'</table></div>':"<p>No trades in this sample.</p>");
  document.getElementById("downloadTrades").style.display=trades.length?"inline-block":"none";
@@ -680,6 +726,7 @@ function pRender(){
  '<div class="card"><b>Drawdown</b><h3>'+dd.toFixed(2)+'%</h3></div>'].join("");
  document.getElementById("paperOpen").innerHTML=paper.positions.length?'<table style="width:100%;border-collapse:collapse"><tr><th>Side</th><th>Qty</th><th>Entry</th><th>SL (edit)</th><th>TP (edit)</th><th>Mark</th><th>Unrealized</th><th>Action</th></tr>'+paper.positions.map(p=>'<tr><td>'+p.side+'</td><td>'+p.qty+'</td><td>'+money(p.entry)+'</td><td><input id="psl_'+p.id+'" type="number" step="0.01" value="'+(p.sl??"")+'" style="width:90px"></td><td><input id="ptp_'+p.id+'" type="number" step="0.01" value="'+(p.tp??"")+'" style="width:90px"></td><td>'+money(px||p.entry)+'</td><td>'+money((p.side==="BUY"?1:-1)*((px||p.entry)-p.entry)*p.qty)+'</td><td><button type="button" onclick="paperSaveStops(\''+p.id+'\')">Save SL/TP</button> <button type="button" onclick="paperClose(\''+p.id+'\')">Close</button></td></tr>').join("")+'</table>':'<p class="muted">No open positions.</p>';
  updateTerminalOverview();
+ updatePerformanceCenter();
  document.getElementById("paperHistory").innerHTML=paper.history.length?'<table style="width:100%;border-collapse:collapse"><tr><th>Date</th><th>Side</th><th>Qty</th><th>Entry</th><th>Exit</th><th>Net P&amp;L</th><th>Reason</th></tr>'+paper.history.slice(-30).reverse().map(t=>'<tr><td>'+t.date+'</td><td>'+t.side+'</td><td>'+t.qty+'</td><td>'+money(t.entry)+'</td><td>'+money(t.exit)+'</td><td>'+money(t.pnl)+'</td><td>'+t.reason+'</td></tr>').join("")+'</table>':'<p class="muted">No closed trades yet.</p>';
 }
 function pBlocked(){
