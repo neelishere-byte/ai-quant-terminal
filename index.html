@@ -71,7 +71,7 @@ footer{text-align:center;color:#9aabc4;padding:25px;font-size:12px}
 <div id="chartTitle">RELIANCE – Sample Chart</div>
 <div class="price" id="currentPrice">₹1,250.00</div>
 <canvas id="chart"></canvas>
-<small>Illustrative sample prices, not live exchange data.</small>
+<small id="chartDataNote">Dashboard chart loads published historical daily data where available. Other symbols remain clearly marked as sample data; nothing here is a live quote.</small>
 </div>
 
 <h2>My Watchlist</h2>
@@ -231,6 +231,19 @@ const markets={
 let selected="RELIANCE";
 let watch=["RELIANCE","BTCUSD","EURUSD","XAUUSD","NIFTY50"];
 let points=Array.from({length:45},(_,i)=>100+Math.sin(i/3)*5+i*.2);
+let dashboardMarketData={};
+const dashboardSymbolKeys={"BTCUSD":"bitcoin","XAUUSD":"gold_spot","XAGUSD":"silver","WTI":"crude_oil","NIFTY50":"nifty50","GOLD FUT":"gold_futures"};
+async function loadDashboardMarketData(){
+ const note=document.getElementById("chartDataNote");
+ try{
+  const response=await fetch("./data/market-data.json?dashboard="+Date.now(),{cache:"no-store"});
+  if(!response.ok) throw new Error("HTTP "+response.status);
+  const payload=await response.json();
+  dashboardMarketData=payload.markets||{};
+  choose(selected,document.getElementById("market").value,document.getElementById("currentPrice").textContent);
+  if(note) note.textContent="Published historical daily candles where available. Data updated: "+(payload.updated_at||"date unavailable")+". Not live quotes; unsupported symbols show sample data.";
+ }catch(err){if(note)note.textContent="Historical dashboard data unavailable ("+err.message+"). Chart remains sample-only; Strategy Lab data loader can be retried."}
+}
 
 function loadSymbols(){
 let category=document.getElementById("market").value;
@@ -251,9 +264,19 @@ function choose(name,category,price){
 selected=name;
 document.getElementById("symbol").textContent=name;
 document.getElementById("category").textContent=category;
-document.getElementById("chartTitle").textContent=name+" – Sample Chart";
 document.getElementById("currentPrice").textContent=price;
-points=Array.from({length:45},(_,i)=>100+Math.sin(i/3)*5+i*.2);
+const key=dashboardSymbolKeys[name], rows=key?dashboardMarketData[key]?.candles:null;
+if(rows&&rows.length){
+ points=rows.slice(-90).map(x=>Number(x.close)).filter(Number.isFinite);
+ const last=rows[rows.length-1];
+ document.getElementById("chartTitle").textContent=name+" – Historical Daily Chart ("+rows.length+" candles)";
+ document.getElementById("currentPrice").textContent=Number(last.close).toLocaleString("en-US",{maximumFractionDigits:2})+" · "+last.date;
+ const note=document.getElementById("chartDataNote");if(note)note.textContent="Historical daily close data from published repository dataset; last candle "+last.date+". Not a live quote.";
+}else{
+ document.getElementById("chartTitle").textContent=name+" – Sample Chart";
+ points=Array.from({length:45},(_,i)=>100+Math.sin(i/3)*5+i*.2);
+ const note=document.getElementById("chartDataNote");if(note)note.textContent="No published historical series for "+name+". This chart is illustrative sample data, not a live quote.";
+}
 draw();
 }
 function draw(){
@@ -289,6 +312,7 @@ window.addEventListener("resize",draw);
 loadSymbols();
 renderWatch();
 choose("RELIANCE","India Stocks","₹1,250");
+loadDashboardMarketData();
 
 let candleData = [], lastTrades = [];
 function parseCSV(text){
