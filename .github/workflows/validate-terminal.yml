@@ -1,0 +1,102 @@
+name: Validate AI Quant Terminal
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Validate inline JavaScript syntax
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class ScriptExtractor(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.in_script = False
+                  self.external = False
+                  self.parts = []
+                  self.scripts = []
+
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() == "script":
+                      attrs = dict(attrs)
+                      self.in_script = True
+                      self.external = bool(attrs.get("src"))
+                      self.parts = []
+
+              def handle_data(self, data):
+                  if self.in_script and not self.external:
+                      self.parts.append(data)
+
+              def handle_endtag(self, tag):
+                  if tag.lower() == "script" and self.in_script:
+                      if not self.external:
+                          self.scripts.append("".join(self.parts))
+                      self.in_script = False
+                      self.external = False
+
+          parser = ScriptExtractor()
+          parser.feed(Path("index.html").read_text(encoding="utf-8"))
+          if not parser.scripts:
+              raise SystemExit("No inline JavaScript blocks found")
+          for i, script in enumerate(parser.scripts, 1):
+              Path(f"/tmp/inline-{i}.js").write_text(script, encoding="utf-8")
+          print(f"Extracted {len(parser.scripts)} inline script block(s)")
+          PY
+          for file in /tmp/inline-*.js; do
+            echo "Checking $file"
+            node --check "$file"
+          done
+
+      - name: Validate historical market data JSON
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("data/market-data.json")
+          payload = json.loads(path.read_text(encoding="utf-8"))
+          markets = payload.get("markets")
+          if not isinstance(markets, dict) or not markets:
+              raise SystemExit("Market data JSON has no market datasets")
+          total = 0
+          for name, market in markets.items():
+              candles = market.get("candles") if isinstance(market, dict) else None
+              if not isinstance(candles, list):
+                  raise SystemExit(f"{name}: candles must be an array")
+              previous = ""
+              for candle in candles:
+                  for field in ("date", "open", "high", "low", "close"):
+                      if field not in candle:
+                          raise SystemExit(f"{name}: candle missing {field}")
+                  if not all(isinstance(candle[k], (int, float)) for k in ("open", "high", "low", "close")):
+                      raise SystemExit(f"{name}: non-numeric OHLC value")
+                  if candle["high"] < max(candle["open"], candle["close"], candle["low"]):
+                      raise SystemExit(f"{name}: invalid high/low range")
+                  if candle["low"] > min(candle["open"], candle["close"], candle["high"]):
+                      raise SystemExit(f"{name}: invalid low/high range")
+                  if candle["date"] < previous:
+                      raise SystemExit(f"{name}: candle dates are not ordered")
+                  previous = candle["date"]
+              total += len(candles)
+          print(f"Validated {len(markets)} market dataset(s), {total} candle(s)")
+          PY
