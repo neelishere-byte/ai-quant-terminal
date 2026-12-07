@@ -100,3 +100,45 @@ jobs:
               total += len(candles)
           print(f"Validated {len(markets)} market dataset(s), {total} candle(s)")
           PY
+      - name: Validate critical dashboard controls and demo-only guard
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class IdCollector(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.ids = []
+
+              def handle_starttag(self, tag, attrs):
+                  value = dict(attrs).get("id")
+                  if value:
+                      self.ids.append(value)
+
+          source = Path("index.html").read_text(encoding="utf-8")
+          parser = IdCollector()
+          parser.feed(source)
+          counts = {}
+          for value in parser.ids:
+              counts[value] = counts.get(value, 0) + 1
+
+          required = {
+              "paperSubmit", "paperCheck", "paperReset", "paperStats",
+              "paperOpen", "paperCombinedRisk", "paperAutoStops",
+              "paperValidateRisk", "riskAuditResult", "ddAuditResult",
+              "sizeAuditResult", "slTestResult", "validation-report",
+              "chartDataNote", "exportPaperHistory"
+          }
+          missing = sorted(required - set(counts))
+          duplicates = sorted(key for key, count in counts.items() if count > 1)
+          if missing:
+              raise SystemExit("Missing critical UI IDs: " + ", ".join(missing))
+          if duplicates:
+              raise SystemExit("Duplicate HTML IDs: " + ", ".join(duplicates))
+          if "LIVE TRADING DISABLED" not in source or "DEMO DATA ONLY" not in source:
+              raise SystemExit("Demo-only safety labels are missing")
+          if "loadDashboardMarketData();" not in source:
+              raise SystemExit("Automatic historical data loader call is missing")
+          print(f"Validated {len(required)} critical UI controls, {len(parser.ids)} IDs, no duplicates, and demo-only guard.")
+          PY
