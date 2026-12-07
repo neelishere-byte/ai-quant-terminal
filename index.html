@@ -238,7 +238,7 @@ th{color:var(--mint);font-weight:750;background:#101a2b}
  <div class="row" style="margin-top:12px"><button id="fwStart" type="button">Start New Forward Test</button><button id="fwRefresh" type="button">Refresh &amp; Process New Candles</button><button id="fwPause" type="button">Pause Tracker</button></div>
  <p class="muted" id="fwMessage" aria-live="polite">Start karne par latest available candle baseline banegi. Uske baad sirf future-dated candles process hongi; purana history dobara test nahi hoga.</p>
  <div style="overflow:auto"><table><thead><tr><th>Date</th><th>Side</th><th>Entry</th><th>Exit</th><th>Qty</th><th>Net P&amp;L</th><th>Exit reason</th></tr></thead><tbody id="fwTradeRows"><tr><td colspan="7">No forward trades recorded.</td></tr></tbody></table></div>
- <p class="muted">Model: long-only ATR(14) breakout, 40-candle prior-high trigger, 2×ATR stop, 2R target, 0.25% risk budget and configurable simulated fees. Generic units only; no contract multiplier, spread, slippage, tax, funding or gap guarantee. The repository currently supplies historical daily data, not a live feed. A result appears only when a genuinely newer dated candle is published and processed. This is a paper research tracker, not a real-money bot.</p>
+ <p class="muted">Model: long-only ATR(14) breakout, 40-candle prior-high trigger, 2×ATR stop, 2R target, 0.25% risk budget and fixed simulated fee of 0.05% per side. Generic units only; no contract multiplier, spread, slippage, tax, funding or gap guarantee. The repository currently supplies historical daily data, not a live feed. A result appears only when a genuinely newer dated candle is published and processed. This is a paper research tracker, not a real-money bot.</p>
 </div>
 
 <h2>Demo Trading</h2>
@@ -1246,9 +1246,10 @@ function fwProcess(rows){
 }
 document.getElementById("fwStart").addEventListener("click",()=>{
  if(!Array.isArray(candleData)||candleData.length<60){document.getElementById("fwMessage").textContent="Historical gold candles load hone dein, phir start karein.";return;}
- if(!fwState.initialized){fwState.processedThrough=candleData[candleData.length-1].date;fwState.initialized=true;}
- fwState.active=true;fwSave();fwRender();
- document.getElementById("fwMessage").textContent="Forward test active. Baseline "+fwState.processedThrough+"; only newer published candles will be processed. No trades were generated from old history.";
+ if(fwState.initialized&&!confirm("Start a fresh forward test? This resets only the separate forward tracker, not your main Paper Trading account."))return;
+ fwState={active:true,initialized:true,processedThrough:candleData[candleData.length-1].date,balance:10000,peak:10000,maxDD:0,trades:[],position:null};
+ fwSave();fwRender();
+ document.getElementById("fwMessage").textContent="Fresh forward test active. Baseline "+fwState.processedThrough+"; only newer published candles will be processed. No trades were generated from old history.";
 });
 document.getElementById("fwPause").addEventListener("click",()=>{fwState.active=false;fwSave();fwRender();document.getElementById("fwMessage").textContent="Tracker paused. Recorded results preserved.";});
 document.getElementById("fwRefresh").addEventListener("click",async()=>{const b=document.getElementById("fwRefresh");b.disabled=true;b.textContent="Refreshing...";try{await loadDashboardMarketData();const rows=(dashboardMarketData.gold_futures?.candles||[]).map(x=>({date:x.date,open:+x.open,high:+x.high,low:+x.low,close:+x.close})).filter(x=>x.date&&[x.open,x.high,x.low,x.close].every(Number.isFinite)&&x.high>=x.low&&x.open>0&&x.close>0);fwProcess(rows);}finally{b.disabled=false;b.textContent="Refresh & Process New Candles";}});
