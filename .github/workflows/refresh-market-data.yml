@@ -12,8 +12,8 @@ jobs:
   refresh:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
       - name: Install data library
@@ -22,7 +22,11 @@ jobs:
         run: |
           python - <<'PY'
           import json, os
+          from datetime import datetime, timezone
+          from pathlib import Path
+          import math
           import yfinance as yf
+
           symbols = {
               "GC=F": "gold_futures",
               "XAUUSD=X": "gold_spot",
@@ -31,30 +35,47 @@ jobs:
               "^NSEI": "nifty50",
               "BTC-USD": "bitcoin"
           }
-          os.makedirs("data", exist_ok=True)
-          output = {"updated_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(), "markets": {}}
+
+          path = Path("data/market-data.json")
+          old = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+          markets = old.get("markets", {})
+          failures = []
+
           for ticker, key in symbols.items():
               try:
                   df = yf.download(ticker, period="10y", interval="1d", auto_adjust=False, progress=False)
-                  if df.empty:
-                      print("No data:", ticker)
-                      continue
+                  if df is None or df.empty:
+                      raise RuntimeError("empty response")
                   if hasattr(df.columns, "nlevels") and df.columns.nlevels > 1:
                       df.columns = df.columns.get_level_values(0)
                   rows = []
                   for date, row in df.iterrows():
-                      vals = [row.get(c) for c in ["Open","High","Low","Close"]]
-                      if all(v is not None and str(v) != "nan" for v in vals):
-                          rows.append({"date": date.strftime("%Y-%m-%d"), "open": float(vals[0]), "high": float(vals[1]), "low": float(vals[2]), "close": float(vals[3])})
-                  if rows:
-                      output["markets"][key] = {"ticker": ticker, "candles": rows}
-                      print(ticker, len(rows), rows[0]["date"], rows[-1]["date"])
+                      vals = [row.get(c) for c in ("Open", "High", "Low", "Close")]
+                      if not all(v is not None and math.isfinite(float(v)) for v in vals):
+                          continue
+                      o, h, l, c = map(float, vals)
+                      if h < max(o, c, l) or l > min(o, c, h):
+                          continue
+                      rows.append({"date": date.strftime("%Y-%m-%d"), "open": o, "high": h, "low": l, "close": c})
+                  rows.sort(key=lambda item: item["date"])
+                  if not rows:
+                      raise RuntimeError("no valid OHLC candles")
+                  markets[key] = {"ticker": ticker, "candles": rows}
+                  print(f"UPDATED {ticker} -> {key}: {len(rows)} candles, {rows[0]['date']} to {rows[-1]['date']}")
               except Exception as exc:
-                  print("Failed", ticker, repr(exc))
-          if not output["markets"]:
-              raise SystemExit("No market data downloaded")
-          with open("data/market-data.json", "w") as f:
-              json.dump(output, f, separators=(",", ":"))
+                  failures.append(f"{ticker}: {exc!r}")
+                  print(f"KEEPING PREVIOUS DATA for {key}; download failed: {exc!r}")
+
+          if not markets:
+              raise SystemExit("No market datasets available after refresh")
+          output = {
+              "updated_at": datetime.now(timezone.utc).isoformat(),
+              "markets": markets,
+              "refresh_failures": failures
+          }
+          path.parent.mkdir(parents=True, exist_ok=True)
+          path.write_text(json.dumps(output, separators=(",", ":")), encoding="utf-8")
+          print(f"Refresh complete: {len(markets)} market datasets retained; {len(failures)} download failure(s).")
           PY
       - name: Commit refreshed data
         run: |
