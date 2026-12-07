@@ -447,6 +447,22 @@ async function loadDashboardMarketData(){
   if(!response.ok) throw new Error("HTTP "+response.status);
   const payload=await response.json();
   dashboardMarketData=payload.markets||{};
+  // Load the published gold-futures history into Paper Trading on first visit.
+  // Never replace candles already loaded by the user (CSV or another symbol).
+  if(!Array.isArray(candleData)||!candleData.length){
+   const goldRows=dashboardMarketData.gold_futures?.candles;
+   if(Array.isArray(goldRows)){
+    const loaded=goldRows.map(x=>({date:x.date,open:+x.open,high:+x.high,low:+x.low,close:+x.close}))
+     .filter(x=>x.date&&[x.open,x.high,x.low,x.close].every(Number.isFinite)&&x.high>=x.low&&x.open>0&&x.close>0);
+    if(loaded.length>=100){
+     candleData=loaded;
+     const auto=document.getElementById("autoSymbol");if(auto)auto.value="GC=F";
+     const paperNote=document.getElementById("paperStatus");
+     if(paperNote)paperNote.textContent="Historical data auto-loaded: GC=F | "+loaded.length+" daily candles | "+loaded[0].date+" to "+loaded[loaded.length-1].date+". Reference price is historical only, not live. Existing demo positions were preserved.";
+     if(typeof pRender==="function")pRender();
+    }
+   }
+  }
   updateTerminalOverview();
   choose(selected,document.getElementById("market").value,document.getElementById("currentPrice").textContent);
   const available=Object.entries(dashboardMarketData).filter(([k,v])=>Array.isArray(v?.candles)&&v.candles.length).map(([k,v])=>k+" ("+v.candles.length+" candles)").join(", ");
@@ -1146,6 +1162,8 @@ document.getElementById("exportPaperHistory").addEventListener("click",()=>{
  document.getElementById("paperStatus").textContent="Trade history CSV exported. Demo account unchanged.";
 });
 pRender();
+// Fetch the published dataset at startup so Paper Trading is ready without a manual Strategy Lab load.
+loadDashboardMarketData();
 
 </script>
 </body>
