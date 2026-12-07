@@ -221,6 +221,26 @@ th{color:var(--mint);font-weight:750;background:#101a2b}
 <div class="card"><b>Risk Manager</b><p class="muted">Position sizing, stop-loss and account risk controls in Demo Trading</p></div>
 </div>
 
+
+<h2 id="forward-tracker">Forward Demo Bot · ATR Breakout</h2>
+<div class="card" id="forward-tracker">
+ <div class="row" style="justify-content:space-between;align-items:center"><div><b>Prospective paper test · isolated account</b><p class="muted">Tracks only newly published daily candles after activation. It does not use or modify the main Paper Trading balance, positions or history.</p></div><span class="badge-lite">NO LIVE ORDERS</span></div>
+ <div class="grid" style="margin-top:12px">
+  <div class="card"><div class="kpi-label">Tracker Status</div><div class="kpi-value" id="fwStatus">NOT STARTED</div></div>
+  <div class="card"><div class="kpi-label">Virtual Equity</div><div class="kpi-value" id="fwEquity">$10,000.00</div></div>
+  <div class="card"><div class="kpi-label">Net Return</div><div class="kpi-value" id="fwReturn">0.00%</div></div>
+  <div class="card"><div class="kpi-label">Closed Trades</div><div class="kpi-value" id="fwTrades">0</div></div>
+  <div class="card"><div class="kpi-label">Win Rate</div><div class="kpi-value" id="fwWinRate">—</div></div>
+  <div class="card"><div class="kpi-label">Profit Factor</div><div class="kpi-value" id="fwPF">—</div></div>
+  <div class="card"><div class="kpi-label">Max Drawdown</div><div class="kpi-value" id="fwDD">0.00%</div></div>
+  <div class="card"><div class="kpi-label">Last Processed Candle</div><div class="kpi-value" style="font-size:15px" id="fwDate">—</div></div>
+ </div>
+ <div class="row" style="margin-top:12px"><button id="fwStart" type="button">Start New Forward Test</button><button id="fwRefresh" type="button">Refresh &amp; Process New Candles</button><button id="fwPause" type="button">Pause Tracker</button></div>
+ <p class="muted" id="fwMessage" aria-live="polite">Start karne par latest available candle baseline banegi. Uske baad sirf future-dated candles process hongi; purana history dobara test nahi hoga.</p>
+ <div style="overflow:auto"><table><thead><tr><th>Date</th><th>Side</th><th>Entry</th><th>Exit</th><th>Qty</th><th>Net P&amp;L</th><th>Exit reason</th></tr></thead><tbody id="fwTradeRows"><tr><td colspan="7">No forward trades recorded.</td></tr></tbody></table></div>
+ <p class="muted">Model: long-only ATR(14) breakout, 40-candle prior-high trigger, 2×ATR stop, 2R target, 0.25% risk budget and configurable simulated fees. Generic units only; no contract multiplier, spread, slippage, tax, funding or gap guarantee. The repository currently supplies historical daily data, not a live feed. A result appears only when a genuinely newer dated candle is published and processed. This is a paper research tracker, not a real-money bot.</p>
+</div>
+
 <h2>Demo Trading</h2>
 <div class="card">
 <p>Broker Connection: Not Connected</p>
@@ -1161,6 +1181,79 @@ document.getElementById("exportPaperHistory").addEventListener("click",()=>{
  a.href=url;a.download="ai-quant-paper-trade-history.csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
  document.getElementById("paperStatus").textContent="Trade history CSV exported. Demo account unchanged.";
 });
+
+// Isolated prospective forward-paper tracker. Separate storage key; never touches the main paper account.
+const FW_KEY="aqt_forward_tracker_v1";
+let fwState=(()=>{try{const v=JSON.parse(localStorage.getItem(FW_KEY)||"null");return v&&Array.isArray(v.trades)?v:{active:false,initialized:false,processedThrough:null,balance:10000,peak:10000,maxDD:0,trades:[],position:null};}catch(e){return {active:false,initialized:false,processedThrough:null,balance:10000,peak:10000,maxDD:0,trades:[],position:null};}})();
+function fwSave(){try{localStorage.setItem(FW_KEY,JSON.stringify(fwState));}catch(e){document.getElementById("fwMessage").textContent="Browser storage unavailable; tracker results may not persist.";}}
+function fwMoney(v){return Number(v).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});}
+function fwRender(){
+ const t=fwState.trades, wins=t.filter(x=>x.pnl>0), losses=t.filter(x=>x.pnl<0), gp=wins.reduce((a,x)=>a+x.pnl,0),gl=-losses.reduce((a,x)=>a+x.pnl,0);
+ const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
+ set("fwStatus",fwState.active?"ACTIVE · WAITING FOR NEW DATA":(fwState.initialized?"PAUSED":"NOT STARTED"));
+ set("fwEquity","$"+fwMoney(fwState.balance));
+ set("fwReturn",((fwState.balance/10000-1)*100).toFixed(2)+"%");
+ set("fwTrades",String(t.length));set("fwWinRate",t.length?(wins.length/t.length*100).toFixed(1)+"%":"—");
+ set("fwPF",gl>0?(gp/gl).toFixed(2):(gp>0?"∞":"—"));
+ set("fwDD",fwState.maxDD.toFixed(2)+"%");
+ set("fwDate",fwState.processedThrough||"—");
+ const body=document.getElementById("fwTradeRows");
+ if(body){body.replaceChildren();if(!t.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=7;td.textContent="No forward trades recorded.";tr.appendChild(td);body.appendChild(tr);}else t.slice(-20).reverse().forEach(x=>{const tr=document.createElement("tr");[x.date,"BUY",fwMoney(x.entry),fwMoney(x.exit),x.qty.toFixed(4),(x.pnl>=0?"+":"")+"$"+fwMoney(x.pnl),x.reason].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.appendChild(td);});body.appendChild(tr);});}
+}
+function fwProcess(rows){
+ if(!fwState.active||!Array.isArray(rows)||rows.length<60)return;
+ if(!fwState.initialized){fwState.initialized=true;fwState.processedThrough=rows[rows.length-1].date;fwSave();document.getElementById("fwMessage").textContent="Baseline set to "+fwState.processedThrough+". Waiting for a newer published daily candle; no historical trades were backfilled.";fwRender();return;}
+ const start=rows.findIndex(x=>String(x.date)>String(fwState.processedThrough));
+ if(start<0){document.getElementById("fwMessage").textContent="No new candle. Latest published date: "+rows[rows.length-1].date+". Historical data is not live.";fwRender();return;}
+ let processed=0;
+ for(let i=start;i<rows.length;i++){
+  const bar=rows[i],prev=rows[i-1];if(!bar||!prev)continue;
+  const atr=calcATR(rows,14,i-1);if(!(Number.isFinite(atr)&&atr>0)){fwState.processedThrough=bar.date;continue;}
+  if(fwState.position){
+   const p=fwState.position,stop=bar.low<=p.sl,target=bar.high>=p.tp;
+   if(stop||target){
+    let exit=stop?p.sl:p.tp,reason=stop?"STOP LOSS":"TAKE PROFIT";
+    if(stop&&bar.open<p.sl)exit=bar.open;else if(!stop&&bar.open>p.tp)exit=bar.open;
+    const fee=0.0005, pnl=(exit-p.entry)*p.qty-(p.entry*p.qty*fee)-(exit*p.qty*fee);
+    fwState.balance+=pnl;fwState.trades.push({date:bar.date,entry:p.entry,exit,qty:p.qty,pnl,reason});fwState.position=null;
+    fwState.peak=Math.max(fwState.peak,fwState.balance);fwState.maxDD=Math.max(fwState.maxDD,(fwState.peak-fwState.balance)/fwState.peak*100);
+   }
+  }
+  if(!fwState.position&&i>=41){
+   let top=-Infinity;for(let j=i-41;j<i-1;j++)top=Math.max(top,rows[j].high);
+   if(prev.close>top){
+    const entry=bar.open,sl=entry-2*atr,tp=entry+4*atr,fee=0.0005,budget=fwState.balance*0.0025;
+    const perUnit=(entry-sl)+entry*fee+sl*fee;
+    const qty=Math.floor(Math.min(budget/perUnit,fwState.balance/entry)*10000)/10000;
+    if(qty>0&&sl>0)fwState.position={entry,sl,tp,qty,signalDate:prev.date};
+   }
+  }
+  // New position is opened at this candle's open; if the same candle spans both levels, conservative SL-first handling applies.
+  if(fwState.position&&fwState.position.signalDate===prev.date){
+   const p=fwState.position,stop=bar.low<=p.sl,target=bar.high>=p.tp;
+   if(stop||target){
+    let exit=stop?p.sl:p.tp,reason=stop?"STOP LOSS":"TAKE PROFIT";
+    if(stop&&bar.open<p.sl)exit=bar.open;else if(!stop&&bar.open>p.tp)exit=bar.open;
+    const fee=0.0005,pnl=(exit-p.entry)*p.qty-p.entry*p.qty*fee-exit*p.qty*fee;
+    fwState.balance+=pnl;fwState.trades.push({date:bar.date,entry:p.entry,exit,qty:p.qty,pnl,reason});fwState.position=null;
+    fwState.peak=Math.max(fwState.peak,fwState.balance);fwState.maxDD=Math.max(fwState.maxDD,(fwState.peak-fwState.balance)/fwState.peak*100);
+   }
+  }
+  fwState.processedThrough=bar.date;processed++;
+ }
+ fwSave();fwRender();
+ document.getElementById("fwMessage").textContent="Processed "+processed+" new daily candle(s). "+(fwState.position?"One simulated BUY position remains open; unrealized P&L is excluded. ":"No open position. ")+"This tracker only advances when the published dataset contains newer dates.";
+}
+document.getElementById("fwStart").addEventListener("click",()=>{
+ if(!Array.isArray(candleData)||candleData.length<60){document.getElementById("fwMessage").textContent="Historical gold candles load hone dein, phir start karein.";return;}
+ if(!fwState.initialized){fwState.processedThrough=candleData[candleData.length-1].date;fwState.initialized=true;}
+ fwState.active=true;fwSave();fwRender();
+ document.getElementById("fwMessage").textContent="Forward test active. Baseline "+fwState.processedThrough+"; only newer published candles will be processed. No trades were generated from old history.";
+});
+document.getElementById("fwPause").addEventListener("click",()=>{fwState.active=false;fwSave();fwRender();document.getElementById("fwMessage").textContent="Tracker paused. Recorded results preserved.";});
+document.getElementById("fwRefresh").addEventListener("click",async()=>{const b=document.getElementById("fwRefresh");b.disabled=true;b.textContent="Refreshing...";try{await loadDashboardMarketData();fwProcess(candleData);}finally{b.disabled=false;b.textContent="Refresh & Process New Candles";}});
+fwRender();
+
 pRender();
 // Fetch the published dataset at startup so Paper Trading is ready without a manual Strategy Lab load.
 loadDashboardMarketData();
