@@ -7,25 +7,56 @@
 <title>AI Quant Terminal 3.0</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#080d18;color:#f5f7ff;font-family:Arial,sans-serif}
-header{background:#111b2e;padding:20px;border-bottom:1px solid #293951}
-h1{margin:0;color:#65e5b2;font-size:23px}
-header p{color:#9aabc4;font-size:13px}
-main{max-width:1150px;margin:auto;padding:18px}
-.card{background:#131f33;border:1px solid #293b57;border-radius:12px;padding:16px;margin-bottom:15px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}
-h2{font-size:18px}
-small,.muted{color:#9aabc4}
-select,input{width:100%;padding:12px;background:#080f1d;color:white;border:1px solid #344966;border-radius:8px;margin:7px 0 14px}
-button{padding:11px 15px;border:0;border-radius:8px;background:#65e5b2;color:#07111b;font-weight:bold;cursor:pointer}
-.symbol{background:#1b2b43;color:white;margin:4px;padding:9px;border-radius:7px}
-.price{font-size:25px;font-weight:bold;color:#65e5b2;margin:12px 0}
-canvas{width:100%;height:210px;background:#0b1424;border-radius:8px}
+:root{color-scheme:dark;--bg:#070b14;--panel:#101a2b;--panel2:#142238;--line:#263954;--mint:#6ce7b5;--muted:#91a4bf;--blue:#78a9ff}
+html{scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(ellipse at 15% -10%,#172d49 0,transparent 38%),var(--bg);color:#f4f7ff;font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Arial,sans-serif;line-height:1.5}
+header{background:rgba(10,18,31,.92);padding:22px max(20px,calc((100% - 1200px)/2));border-bottom:1px solid var(--line);position:relative}
+h1{margin:0;color:var(--mint);font-size:clamp(22px,3vw,30px);letter-spacing:.06em;font-weight:800}
+header p{color:var(--muted);font-size:13px;margin:5px 0 0}
+main{max-width:1240px;margin:auto;padding:22px}
+h2{font-size:18px;letter-spacing:.02em;margin:28px 0 12px;display:flex;align-items:center;gap:10px}
+h2:before{content:"";width:4px;height:19px;border-radius:4px;background:var(--mint)}
+h3{font-size:15px;margin:18px 0 10px}
+.card{background:linear-gradient(145deg,rgba(20,34,56,.96),rgba(13,23,39,.98));border:1px solid var(--line);border-radius:15px;padding:18px;margin-bottom:15px;box-shadow:0 12px 32px rgba(0,0,0,.13)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:13px}
+.grid>.card{margin:0;min-width:0}
+small,.muted{color:var(--muted)}
+label{display:block;color:#c8d5e8;font-size:12px;font-weight:650;letter-spacing:.025em}
+select,input{width:100%;padding:11px 12px;background:#080f1c;color:white;border:1px solid #314764;border-radius:9px;margin:7px 0 14px;outline:none}
+select:focus,input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(120,169,255,.12)}
+button{padding:11px 15px;border:1px solid transparent;border-radius:9px;background:var(--mint);color:#06131a;font-weight:750;cursor:pointer;transition:transform .15s,filter .15s}
+button:hover{filter:brightness(1.08);transform:translateY(-1px)}
+button:disabled{opacity:.55;cursor:wait;transform:none}
+.symbol{background:#1b2b43;color:#e6efff;border:1px solid #304867;margin:4px;padding:9px 12px;border-radius:8px}
+.price{font-size:clamp(20px,2.2vw,27px);font-weight:800;color:var(--mint);margin:10px 0;overflow-wrap:anywhere}
+canvas{width:100%;height:260px;background:linear-gradient(180deg,#0a1728,#0b1422);border:1px solid #20344f;border-radius:10px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.row>*{flex:1}
-.status{color:#65e5b2;font-size:13px;margin:12px 0 20px}
-footer{text-align:center;color:#9aabc4;padding:25px;font-size:12px}
-@media(max-width:500px){main{padding:12px}}
+.row>*{flex:1;min-width:120px}
+.status{color:var(--mint);font-size:13px;margin:12px 0 20px;padding:10px 13px;border:1px solid rgba(108,231,181,.2);background:rgba(108,231,181,.055);border-radius:9px}
+hr{border:0;border-top:1px solid var(--line);margin:24px 0}
+table{width:100%;border-collapse:collapse;min-width:620px;font-size:13px}
+th{color:#a9bdd8;text-align:left;background:#0b1728;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+th,td{padding:11px 10px;border-bottom:1px solid #263954;white-space:nowrap}
+td{color:#e2eaf5}
+td input{min-width:78px;margin:0;padding:8px}
+#btTrades,#validationResults,#robustnessResults,#walkForwardResults,#rollingWFResults{overflow-x:auto}
+#btResults .card{border-top:2px solid rgba(108,231,181,.55)}
+#paperStats .card{border-top:2px solid rgba(120,169,255,.6)}
+#watchlist .symbol{flex:0 0 auto}
+footer{text-align:center;color:var(--muted);padding:30px 15px;font-size:12px;border-top:1px solid var(--line)}
+.hero{background:linear-gradient(115deg,rgba(26,52,79,.96),rgba(14,27,45,.96));border:1px solid #34506f;border-radius:18px;padding:23px;margin:8px 0 20px}
+.hero-kicker{color:var(--mint);font-size:11px;font-weight:800;letter-spacing:.16em}
+.hero h2{font-size:clamp(22px,3vw,32px);margin:8px 0}
+.hero h2:before{display:none}
+.hero p{color:#b2c2d7;max-width:720px;margin:5px 0 0}
+.topnav{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.topnav a{color:#d7e5f7;text-decoration:none;font-size:12px;font-weight:700;padding:8px 11px;border:1px solid #344b68;border-radius:8px;background:#101d30}
+.topnav a:hover{border-color:var(--mint);color:var(--mint)}
+.kpi-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.kpi-value{font-size:22px;font-weight:800;color:#f5f8ff;margin-top:5px}
+.kpi-sub{font-size:11px;color:var(--muted);margin-top:3px}
+@media(max-width:650px){main{padding:13px}.card{padding:14px}header{padding:17px 14px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{padding:17px}.row>*{min-width:100%}canvas{height:210px}#watchlist .symbol{min-width:unset}}
+@media(max-width:380px){.grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -35,8 +66,22 @@ footer{text-align:center;color:#9aabc4;padding:25px;font-size:12px}
 </header>
 <main>
 <div class="status">● SYSTEM ONLINE | DEMO DATA ONLY | LIVE TRADING DISABLED</div>
+<div class="hero">
+ <div class="hero-kicker">GLOBAL MARKETS · QUANT RESEARCH · PAPER EXECUTION</div>
+ <h2>AI Quant Terminal</h2>
+ <p>One workspace for historical market data, strategy research, backtesting and disciplined demo trading. Research-grade tools with live execution kept disabled.</p>
+ <nav class="topnav" aria-label="Main navigation">
+  <a href="#market-dashboard">MARKETS</a><a href="#research-center">AI RESEARCH</a><a href="#strategy-lab">BACKTESTING</a><a href="#paper-terminal">PAPER TRADING</a>
+ </nav>
+</div>
+<div class="grid" id="overviewKpis">
+ <div class="card"><div class="kpi-label">System</div><div class="kpi-value">ONLINE</div><div class="kpi-sub">Demo / research mode</div></div>
+ <div class="card"><div class="kpi-label">Historical Dataset</div><div class="kpi-value" id="overviewCandles">Loading</div><div class="kpi-sub" id="overviewDate">Published market data</div></div>
+ <div class="card"><div class="kpi-label">Paper Equity</div><div class="kpi-value" id="overviewEquity">—</div><div class="kpi-sub">Virtual account only</div></div>
+ <div class="card"><div class="kpi-label">Open Positions</div><div class="kpi-value" id="overviewPositions">—</div><div class="kpi-sub">Demo account</div></div>
+</div>
 
-<h2>Global Market Selector</h2>
+<h2 id="market-dashboard">Market Dashboard</h2>
 <div class="card">
 <label>Select Market Category</label>
 <select id="market" onchange="loadSymbols()">
@@ -79,14 +124,14 @@ footer{text-align:center;color:#9aabc4;padding:25px;font-size:12px}
 <div id="watchlist" class="row"></div>
 </div>
 
-<h2>AI Research Center</h2>
+<h2 id="research-center">AI Research Center</h2>
 <div class="grid">
-<div class="card"><b>Market Research</b><p class="muted">Coming soon</p></div>
-<div class="card"><b>Pattern Scanner</b><p class="muted">Coming soon</p></div>
-<div class="card"><b>Strategy Builder</b><p class="muted">Coming soon</p></div>
-<div class="card"><b>Backtesting</b><p class="muted">Coming soon</p></div>
-<div class="card"><b>News Intelligence</b><p class="muted">Coming soon</p></div>
-<div class="card"><b>Risk Manager</b><p class="muted">Coming soon</p></div>
+<div class="card"><b>Market Research</b><p class="muted">Historical price context and market dataset tools</p><span class="badge-lite">Research data</span></div>
+<div class="card"><b>Pattern Scanner</b><p class="muted">Strategy signals available through the backtest engine</p></div>
+<div class="card"><b>Strategy Builder</b><p class="muted">ATR Breakout and EMA + RSI configurations</p></div>
+<div class="card"><b>Backtesting</b><p class="muted">Historical, train/test, robustness and walk-forward tests</p></div>
+<div class="card"><b>News Intelligence</b><p class="muted">Not connected yet — no news-based signals are generated</p></div>
+<div class="card"><b>Risk Manager</b><p class="muted">Position sizing, stop-loss and account risk controls in Demo Trading</p></div>
 </div>
 
 <h2>Demo Trading</h2>
@@ -94,7 +139,7 @@ footer{text-align:center;color:#9aabc4;padding:25px;font-size:12px}
 <p>Broker Connection: Not Connected</p>
 <p>Live Orders: Disabled</p>
 
-<h2>Strategy Lab — Historical CSV Backtest</h2>
+<h2 id="strategy-lab">Strategy Lab — Historical CSV Backtest</h2>
 <div class="card">
   <p class="muted">Upload OHLCV candles (CSV columns: Date, Open, High, Low, Close; Volume optional). This runs locally in your browser. It does not use live prices or place orders.</p>
   <label>Automatic data source</label><div class="row"><select id="autoSymbol"><option value="GC=F">Gold Futures (GC=F)</option><option value="XAUUSD=X">Gold Spot (XAUUSD=X)</option><option value="SI=F">Silver Futures (SI=F)</option><option value="CL=F">Crude Oil Futures (CL=F)</option><option value="^NSEI">NIFTY 50 (^NSEI)</option><option value="BTC-USD">Bitcoin (BTC-USD)</option></select><button id="loadAutoData" type="button">Load 10 Years Data Automatically</button></div><p class="muted">Yahoo Finance historical daily candles. CSV upload is optional fallback.</p>
@@ -137,7 +182,7 @@ footer{text-align:center;color:#9aabc4;padding:25px;font-size:12px}
   <button id="downloadTrades" type="button" style="display:none">Download trades CSV</button>
 </div>
 
-<h2>Paper Trading Engine — Demo Only</h2>
+<h2 id="paper-terminal">Paper Trading Engine — Demo Only</h2>
 <div class="card">
  <p class="muted">Historical candle simulation only. Reference price is the latest loaded daily candle close (not live). GC=F uses generic research units, NOT standard CME contract sizing. No broker connection or live orders.</p>
  <div class="grid">
@@ -233,6 +278,18 @@ let watch=["RELIANCE","BTCUSD","EURUSD","XAUUSD","NIFTY50"];
 let points=Array.from({length:45},(_,i)=>100+Math.sin(i/3)*5+i*.2);
 let dashboardMarketData={};
 const dashboardSymbolKeys={"BTCUSD":"bitcoin","XAUUSD":"gold_spot","XAGUSD":"silver","WTI":"crude_oil","NIFTY50":"nifty50","GOLD FUT":"gold_futures"};
+function updateTerminalOverview(){
+ const candleEl=document.getElementById("overviewCandles"),dateEl=document.getElementById("overviewDate");
+ const keys=Object.keys(dashboardMarketData||{});let count=0,latest="";
+ keys.forEach(k=>{const rows=dashboardMarketData[k]?.candles||[];count+=rows.length;if(rows.length){const d=rows[rows.length-1].date;if(d>latest)latest=d;}});
+ if(candleEl)candleEl.textContent=count?count.toLocaleString()+" rows":"Not loaded";
+ if(dateEl)dateEl.textContent=latest?"Latest published candle "+latest:"Historical data status";
+ if(typeof paper!=="undefined"){
+  const eqEl=document.getElementById("overviewEquity"),posEl=document.getElementById("overviewPositions");
+  if(eqEl)eqEl.textContent="$"+money(pEquity());
+  if(posEl)posEl.textContent=String(paper.positions.length);
+ }
+}
 async function loadDashboardMarketData(){
  const note=document.getElementById("chartDataNote");
  try{
@@ -240,6 +297,7 @@ async function loadDashboardMarketData(){
   if(!response.ok) throw new Error("HTTP "+response.status);
   const payload=await response.json();
   dashboardMarketData=payload.markets||{};
+  updateTerminalOverview();
   choose(selected,document.getElementById("market").value,document.getElementById("currentPrice").textContent);
   if(note) note.textContent="Published historical daily candles where available. Data updated: "+(payload.updated_at||"date unavailable")+". Not live quotes; unsupported symbols show sample data.";
  }catch(err){if(note)note.textContent="Historical dashboard data unavailable ("+err.message+"). Chart remains sample-only; Strategy Lab data loader can be retried."}
@@ -621,6 +679,7 @@ function pRender(){
  '<div class="card"><b>Open Positions</b><h3>'+paper.positions.length+'</h3></div>',
  '<div class="card"><b>Drawdown</b><h3>'+dd.toFixed(2)+'%</h3></div>'].join("");
  document.getElementById("paperOpen").innerHTML=paper.positions.length?'<table style="width:100%;border-collapse:collapse"><tr><th>Side</th><th>Qty</th><th>Entry</th><th>SL (edit)</th><th>TP (edit)</th><th>Mark</th><th>Unrealized</th><th>Action</th></tr>'+paper.positions.map(p=>'<tr><td>'+p.side+'</td><td>'+p.qty+'</td><td>'+money(p.entry)+'</td><td><input id="psl_'+p.id+'" type="number" step="0.01" value="'+(p.sl??"")+'" style="width:90px"></td><td><input id="ptp_'+p.id+'" type="number" step="0.01" value="'+(p.tp??"")+'" style="width:90px"></td><td>'+money(px||p.entry)+'</td><td>'+money((p.side==="BUY"?1:-1)*((px||p.entry)-p.entry)*p.qty)+'</td><td><button type="button" onclick="paperSaveStops(\''+p.id+'\')">Save SL/TP</button> <button type="button" onclick="paperClose(\''+p.id+'\')">Close</button></td></tr>').join("")+'</table>':'<p class="muted">No open positions.</p>';
+ updateTerminalOverview();
  document.getElementById("paperHistory").innerHTML=paper.history.length?'<table style="width:100%;border-collapse:collapse"><tr><th>Date</th><th>Side</th><th>Qty</th><th>Entry</th><th>Exit</th><th>Net P&amp;L</th><th>Reason</th></tr>'+paper.history.slice(-30).reverse().map(t=>'<tr><td>'+t.date+'</td><td>'+t.side+'</td><td>'+t.qty+'</td><td>'+money(t.entry)+'</td><td>'+money(t.exit)+'</td><td>'+money(t.pnl)+'</td><td>'+t.reason+'</td></tr>').join("")+'</table>':'<p class="muted">No closed trades yet.</p>';
 }
 function pBlocked(){
