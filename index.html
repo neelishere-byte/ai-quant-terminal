@@ -409,7 +409,7 @@ function updateTerminalOverview(){
 }
 document.getElementById("refreshMarketData")?.addEventListener("click",()=>{const b=document.getElementById("refreshMarketData");if(b){b.disabled=true;b.textContent="Refreshing...";}loadDashboardMarketData().finally(()=>{if(b){b.disabled=false;b.textContent="Refresh Market Data";}});});
 
-async function loadDashboardMarketData(){
+async async function loadDashboardMarketData(){
  const note=document.getElementById("chartDataNote");
  try{
   const response=await fetch("./data/market-data.json?dashboard="+Date.now(),{cache:"no-store"});
