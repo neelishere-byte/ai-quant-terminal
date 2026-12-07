@@ -311,7 +311,7 @@ function updatePerformanceCenter(){
   set("resultTrades",String(r.trades));set("resultWinRate",r.winRate.toFixed(1)+"%");
   set("resultPF",Number.isFinite(r.pf)?r.pf.toFixed(2):(r.pf===Infinity?"∞":"0.00"));
   set("resultDrawdown",r.maxDD.toFixed(2)+"%");
-  set("resultRunStatus",r.period+" · "+r.candles+" candles");
+  set("resultRunStatus",r.period+" · "+r.candles+" candles"+(r.updatedAt?" · saved "+new Date(r.updatedAt).toLocaleString():""));
  }
  if(typeof paper!=="undefined"){
   const realized=paper.history.reduce((a,t)=>a+(Number(t.pnl)||0),0);
