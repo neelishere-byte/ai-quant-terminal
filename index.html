@@ -342,8 +342,9 @@ async function loadDashboardMarketData(){
   dashboardMarketData=payload.markets||{};
   updateTerminalOverview();
   choose(selected,document.getElementById("market").value,document.getElementById("currentPrice").textContent);
-  if(note) note.textContent="Published historical daily candles where available. Data updated: "+(payload.updated_at||"date unavailable")+". Not live quotes; unsupported symbols show sample data.";
- }catch(err){if(note)note.textContent="Historical dashboard data unavailable ("+err.message+"). Chart remains sample-only; Strategy Lab data loader can be retried."}
+  const available=Object.entries(dashboardMarketData).filter(([k,v])=>Array.isArray(v?.candles)&&v.candles.length).map(([k,v])=>k+" ("+v.candles.length+" candles)").join(", ");
+  if(note) note.textContent="DATA STATUS: HISTORICAL DATA LOADED · "+(payload.updated_at||"update date unavailable")+". Available datasets: "+(available||"none")+". Selected symbols without a published dataset use SAMPLE values only. Daily historical data, not live quotes.";
+ }catch(err){if(note)note.textContent="DATA STATUS: UNAVAILABLE · Historical file could not be loaded ("+err.message+"). Do not treat displayed sample values as market prices. Retry after data refresh.";}
 }
 
 function loadSymbols(){
