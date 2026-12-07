@@ -120,7 +120,7 @@ footer{text-align:center;color:var(--muted);padding:30px 15px;font-size:12px;bor
 <div id="chartTitle">RELIANCE – Sample Chart</div>
 <div class="price" id="currentPrice">₹1,250.00</div>
 <canvas id="chart"></canvas>
-<small id="chartDataNote">Dashboard chart loads published historical daily data where available. Other symbols remain clearly marked as sample data; nothing here is a live quote.</small>
+<div class="row" style="align-items:center;justify-content:space-between;gap:10px;margin-top:10px"><small id="chartDataNote">Dashboard chart loads published historical daily data where available. Other symbols remain clearly marked as sample data; nothing here is a live quote.</small><button id="refreshMarketData" type="button">Refresh Market Data</button></div>
 </div>
 
 <h2>My Watchlist</h2>
@@ -337,6 +337,8 @@ function updateTerminalOverview(){
   if(posEl)posEl.textContent=String(paper.positions.length);
  }
 }
+document.getElementById("refreshMarketData")?.addEventListener("click",()=>{const b=document.getElementById("refreshMarketData");if(b){b.disabled=true;b.textContent="Refreshing...";}loadDashboardMarketData().finally(()=>{if(b){b.disabled=false;b.textContent="Refresh Market Data";}});});
+
 async function loadDashboardMarketData(){
  const note=document.getElementById("chartDataNote");
  try{
