@@ -144,7 +144,7 @@ footer{text-align:center;color:#9aabc4;padding:25px;font-size:12px}
   <div><label>Virtual starting balance (USD)</label><input id="paperStart" type="number" value="10000" min="100"></div>
   <div><label>Order side</label><select id="paperSide"><option value="BUY">BUY / Long</option><option value="SELL">SELL / Short</option></select></div>
   <div><label>Order type</label><select id="paperType"><option value="MARKET">Market (simulated)</option><option value="LIMIT">Limit (pending)</option></select></div>
-  <div><label>Quantity (units)</label><input id="paperQty" type="number" value="1" min="0.0001" step="0.01"></div><div><label>Risk per trade (%)</label><input id="paperRisk" type="number" value="0.5" min="0.1" max="5" step="0.1"></div><div><label>Risk-based quantity</label><button id="paperCalcQty" type="button">Calculate Quantity from SL</button></div>
+  <div><label>Quantity (units)</label><input id="paperQty" type="number" value="1" min="0.0001" step="0.01"></div><div><label>Risk per trade (%)</label><input id="paperRisk" type="number" value="0.5" min="0.1" max="5" step="0.1"></div><div><label>Maximum combined open risk (%)</label><input id="paperCombinedRisk" type="number" value="1.5" min="0.1" max="10" step="0.1"></div><div><label>Risk-based quantity</label><button id="paperCalcQty" type="button">Calculate Quantity from SL</button></div>
   <div><label>Limit price (USD)</label><input id="paperLimit" type="number" step="0.01" placeholder="For limit order"></div>
   <div><label>Stop Loss (USD)</label><input id="paperSL" type="number" step="0.01" placeholder="Optional"></div>
   <div><label>Take Profit (USD)</label><input id="paperTP" type="number" step="0.01" placeholder="Optional"></div>
@@ -617,13 +617,39 @@ function paperRiskSizing(side,ref,sl){
  const budget=paper.balance*riskPct/100,maxQty=Math.floor(Math.min(budget/riskPerUnit,paper.balance/entry)*10000)/10000;
  return {ok:true,entry,stopExit,riskPerUnit,budget,maxQty};
 }
+function paperOpenRisk(){
+ const c=paperCosts(),px=paperPrice();let total=0,unprotected=[];
+ paper.positions.forEach((p,i)=>{
+  if(!(Number.isFinite(p.sl)&&p.sl>0)){unprotected.push("open position "+(i+1));return;}
+  const dir=p.side==="BUY"?1:-1,stopExit=p.sl*(1-dir*(c.spread/2+c.slip));
+  const risk=dir*(p.entry-stopExit)*p.qty+(p.fee||0)+Math.abs(stopExit*p.qty)*c.fee;
+  total+=Math.max(0,risk);
+ });
+ paper.orders.forEach((o,i)=>{
+  if(!(Number.isFinite(o.sl)&&o.sl>0)){unprotected.push("pending order "+(i+1));return;}
+  const sizing=paperRiskSizing(o.side,o.limit,o.sl);
+  if(!sizing.ok){unprotected.push("pending order "+(i+1));return;}
+  total+=o.qty*sizing.riskPerUnit;
+ });
+ return {total,unprotected};
+}
+function paperCombinedRiskCheck(side,qty,ref,sl){
+ const sizing=paperRiskSizing(side,ref,sl);if(!sizing.ok)return sizing;
+ const open=paperOpenRisk(),limit=paper.balance*pnum("paperCombinedRisk")/100;
+ if(!(Number.isFinite(limit)&&limit>0))return {ok:false,message:"Maximum combined open risk 0.1%–10% ke beech set karein."};
+ if(open.unprotected.length)return {ok:false,message:"Combined risk check blocked: "+open.unprotected.join(", ")+" mein valid Stop Loss nahi hai. Pehle un positions/orders ka SL set karein ya unhe close/cancel karein."};
+ const proposed=qty*sizing.riskPerUnit,total=open.total+proposed;
+ if(total>limit+1e-8)return {ok:false,message:"Combined risk limit exceeded: existing $"+money(open.total)+" + proposed $"+money(proposed)+" = $"+money(total)+"; limit $"+money(limit)+" ("+pnum("paperCombinedRisk").toFixed(2)+"%). Reduce quantity or close/manage an open position."};
+ return {ok:true,existingRisk:open.total,proposedRisk:proposed,totalRisk:total,limit};
+}
 function paperRiskCheck(side,qty,ref,sl){
  const sizing=paperRiskSizing(side,ref,sl);
  if(!sizing.ok)return sizing;
  if(!(qty>0&&Number.isFinite(qty)))return {ok:false,message:"Quantity valid honi chahiye."};
  const estimatedLoss=qty*sizing.riskPerUnit;
  if(qty>sizing.maxQty+1e-8)return {ok:false,message:"Order blocked: quantity risk limit se zyada hai. Max allowed approx "+sizing.maxQty.toFixed(4)+" units; estimated SL loss $"+money(estimatedLoss)+" vs budget $"+money(sizing.budget)+"."};
- return {ok:true,maxQty:sizing.maxQty,budget:sizing.budget,estimatedLoss};
+ const combined=paperCombinedRiskCheck(side,qty,ref,sl);if(!combined.ok)return combined;
+ return {ok:true,maxQty:sizing.maxQty,budget:sizing.budget,estimatedLoss,combined};
 }
 function paperOpen(side,qty,ref,sl,tp){
  const riskCheck=paperRiskCheck(side,qty,ref,sl);if(!riskCheck.ok)throw new Error(riskCheck.message);
@@ -701,7 +727,7 @@ document.getElementById("paperValidateRisk").addEventListener("click",()=>{
   const block=pBlocked();if(block)throw new Error(block);
   const check=paperRiskCheck(side,qty,ref,sl);
   if(!check.ok)throw new Error(check.message);
-  document.getElementById("paperStatus").textContent="RISK CHECK PASSED — No order placed. Quantity: "+qty.toFixed(4)+" units | Estimated SL loss incl. costs: $"+money(check.estimatedLoss)+" / budget $"+money(check.budget)+" | Max allowed: "+check.maxQty.toFixed(4)+" units | 1x cash cap passed. This check does not reserve risk or guarantee a fill.";
+  document.getElementById("paperStatus").textContent="RISK CHECK PASSED — No order placed. Quantity: "+qty.toFixed(4)+" units | Estimated SL loss incl. costs: $"+money(check.estimatedLoss)+" / per-trade budget $"+money(check.budget)+" | Existing open risk: $"+money(check.combined.existingRisk)+" | Combined risk after proposed order: $"+money(check.combined.totalRisk)+" / limit $"+money(check.combined.limit)+" | 1x cash cap passed. No order placed; estimates do not guarantee fills or cap gap losses.";
  }catch(e){document.getElementById("paperStatus").textContent="RISK CHECK FAILED — No order placed. "+e.message;}
 });
 document.getElementById("paperCheck").addEventListener("click",()=>{
