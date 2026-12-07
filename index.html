@@ -200,7 +200,7 @@ footer{text-align:center;color:var(--muted);padding:30px 15px;font-size:12px;bor
   <hr style="border-color:#293b57;margin:22px 0">
   <h3>Rolling Walk-Forward Optimization Engine</h3>
   <p class="muted">Har test window se pehle sirf purane training data par parameter search hota hai. Selected parameters ko agle unseen window par test kiya jata hai. Expanding training window; test windows overlap nahi karte.</p>
-  <button id="runRollingWF" type="button">Run Rolling Walk-Forward Optimization</button>
+  <div class="row" style="gap:8px;flex-wrap:wrap"><button id="runRollingWF" type="button">Run Rolling Walk-Forward Optimization</button><button id="exportRollingWF" type="button">Export Results CSV</button></div>
   <div id="rollingWFResults"></div>
   <div id="btStatus" class="status">Waiting for a CSV file.</div>
   <div id="btResults" class="grid"></div>
@@ -613,6 +613,7 @@ function exportResultTable(containerId,filename){
 }
 document.getElementById("exportRobustness").addEventListener("click",()=>exportResultTable("robustnessResults","ai-quant-robustness-results.csv"));
 document.getElementById("exportWalkForward").addEventListener("click",()=>exportResultTable("walkForwardResults","ai-quant-walk-forward-results.csv"));
+document.getElementById("exportRollingWF").addEventListener("click",()=>exportResultTable("rollingWFResults","ai-quant-rolling-walk-forward-results.csv"));
 
 
 function runWalkForwardTests(){
