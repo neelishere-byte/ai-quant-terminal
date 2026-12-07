@@ -148,7 +148,7 @@ footer{text-align:center;color:var(--muted);padding:30px 15px;font-size:12px;bor
   <div class="card"><div class="kpi-label">Open Positions</div><div class="kpi-value" id="resultPaperPositions">—</div></div>
   <div class="card"><div class="kpi-label">Closed Trades</div><div class="kpi-value" id="resultPaperTrades">—</div></div>
  </div>
- <p class="muted">Backtests are historical simulations and may exclude real-world fees, slippage, liquidity and contract specifications. Paper figures are virtual and stored in this browser only.</p>
+ <hr><b>Paper Performance Analytics</b><div class="grid" style="margin-top:10px"><div class="card"><div class="kpi-label">Latest Active Month P&amp;L</div><div class="kpi-value" id="paperMonthlyPnl">—</div><div class="kpi-sub" id="paperMonthlyLabel">Closed demo trades</div></div><div class="card"><div class="kpi-label">Overall Win Rate</div><div class="kpi-value" id="paperWinRate">—</div><div class="kpi-sub">Closed demo trades</div></div><div class="card"><div class="kpi-label">Net Profit / Loss</div><div class="kpi-value" id="paperNetPnl">—</div><div class="kpi-sub">Realized results after recorded costs</div></div></div><div class="card" style="margin-top:12px"><b>Realized Equity Curve</b><canvas id="paperEquityCurve" style="width:100%;height:220px;display:block;margin-top:12px"></canvas><small class="muted" id="paperEquityNote">Curve begins at virtual starting balance and adds closed-trade net P&amp;L in recorded order. Open-position unrealized P&amp;L is excluded.</small></div><p class="muted">Backtests are historical simulations and may exclude real-world fees, slippage, liquidity and contract specifications. Paper figures are virtual and stored in this browser only.</p>
 </div>
 <h2 id="research-center">AI Research Center</h2>
 <div class="grid">
@@ -321,8 +321,31 @@ function updatePerformanceCenter(){
   set("resultPaperRealized",(realized>=0?"+$":"-$")+money(Math.abs(realized)));
   const u=pUnrealized();set("resultPaperUnrealized",(u>=0?"+$":"-$")+money(Math.abs(u)));
   set("resultPaperPositions",String(paper.positions.length));set("resultPaperTrades",String(paper.history.length));
+  const history=paper.history||[],wins=history.filter(t=>(Number(t.pnl)||0)>0).length;
+  set("paperWinRate",history.length?(wins/history.length*100).toFixed(1)+"%":"—");
+  set("paperNetPnl",(realized>=0?"+$":"-$")+money(Math.abs(realized)));
+  const months={};history.forEach(t=>{const d=String(t.date||"");const m=/^\\d{4}-\\d{2}/.exec(d);if(m)months[m[0]]=(months[m[0]]||0)+(Number(t.pnl)||0);});
+  const latestMonth=Object.keys(months).sort().pop();
+  set("paperMonthlyLabel",latestMonth?latestMonth+" · closed trades":"No dated closed trades");
+  if(latestMonth){const mp=months[latestMonth];set("paperMonthlyPnl",(mp>=0?"+$":"-$")+money(Math.abs(mp)));}else set("paperMonthlyPnl","—");
+  drawPaperEquityCurve();
  }
 }
+function drawPaperEquityCurve(){
+ const c=document.getElementById("paperEquityCurve");if(!c||typeof paper==="undefined")return;
+ const w=Math.max(300,c.clientWidth||600),h=220,dpr=window.devicePixelRatio||1;
+ c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);
+ const ctx=c.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+ const vals=[Number(paper.initial)||0];(paper.history||[]).forEach(t=>vals.push(vals[vals.length-1]+(Number(t.pnl)||0)));
+ const min=Math.min(...vals),max=Math.max(...vals),range=Math.max(1,max-min),pad=24;
+ ctx.strokeStyle="rgba(145,164,191,.25)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(pad,h-pad);ctx.lineTo(w-pad,h-pad);ctx.stroke();
+ if(vals.length===1){ctx.fillStyle="#91a4bf";ctx.font="12px sans-serif";ctx.fillText("Close demo trades to build the equity curve.",pad,30);return;}
+ ctx.strokeStyle="#6ce7b5";ctx.lineWidth=2.5;ctx.beginPath();
+ vals.forEach((v,i)=>{const x=pad+i*(w-2*pad)/(vals.length-1),y=h-pad-(v-min)/range*(h-2*pad);if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});
+ ctx.stroke();
+ ctx.fillStyle="#91a4bf";ctx.font="11px sans-serif";ctx.fillText("$"+money(max),pad,14);ctx.fillText("$"+money(min),pad,h-5);
+}
+window.addEventListener("resize",drawPaperEquityCurve);
 function updateTerminalOverview(){
  const candleEl=document.getElementById("overviewCandles"),dateEl=document.getElementById("overviewDate");
  const keys=Object.keys(dashboardMarketData||{});let count=0,latest="";
