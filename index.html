@@ -1251,7 +1251,7 @@ document.getElementById("fwStart").addEventListener("click",()=>{
  document.getElementById("fwMessage").textContent="Forward test active. Baseline "+fwState.processedThrough+"; only newer published candles will be processed. No trades were generated from old history.";
 });
 document.getElementById("fwPause").addEventListener("click",()=>{fwState.active=false;fwSave();fwRender();document.getElementById("fwMessage").textContent="Tracker paused. Recorded results preserved.";});
-document.getElementById("fwRefresh").addEventListener("click",async()=>{const b=document.getElementById("fwRefresh");b.disabled=true;b.textContent="Refreshing...";try{await loadDashboardMarketData();fwProcess(candleData);}finally{b.disabled=false;b.textContent="Refresh & Process New Candles";}});
+document.getElementById("fwRefresh").addEventListener("click",async()=>{const b=document.getElementById("fwRefresh");b.disabled=true;b.textContent="Refreshing...";try{await loadDashboardMarketData();const rows=(dashboardMarketData.gold_futures?.candles||[]).map(x=>({date:x.date,open:+x.open,high:+x.high,low:+x.low,close:+x.close})).filter(x=>x.date&&[x.open,x.high,x.low,x.close].every(Number.isFinite)&&x.high>=x.low&&x.open>0&&x.close>0);fwProcess(rows);}finally{b.disabled=false;b.textContent="Refresh & Process New Candles";}});
 fwRender();
 
 pRender();
