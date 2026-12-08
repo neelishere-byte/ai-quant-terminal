@@ -1398,7 +1398,8 @@ function runAdaptiveBreakoutV1(options={}){
  const rec={strategy:"Regime-Adaptive Breakout V1",returnPct:ret,trades:trades.length,winRate:trades.length?wins.length/trades.length*100:0,pf,maxDD,candles:endIndex-startIndex+1,period:d[startIndex].date+" to "+d[endIndex].date,updatedAt:new Date().toISOString(),symbol:window.latestAdaptiveBreakoutV1.symbol};
  backtestRunHistory.unshift(rec);backtestRunHistory=backtestRunHistory.slice(0,25);try{localStorage.setItem("aqt_backtest_history",JSON.stringify(backtestRunHistory));}catch(e){}if(typeof renderBacktestHistory==="function")renderBacktestHistory();
  return summary;
-}\ndocument.getElementById("runAdaptiveBreakoutV1")?.addEventListener("click",runAdaptiveBreakoutV1);
+}
+document.getElementById("runAdaptiveBreakoutV1")?.addEventListener("click",runAdaptiveBreakoutV1);
 
 
 function runAdaptiveWalkForwardV1(){
