@@ -1345,7 +1345,7 @@ document.getElementById("exportRegimeResearch")?.addEventListener("click",()=>{
 function runAdaptiveBreakoutV1(options={}){
  const out=document.getElementById(options.outputId||"adaptiveBreakoutV1Results"),d=candleData;
  if(!Array.isArray(d)||d.length<500){out.innerHTML='<p class="muted">V1 ko kam se kam 500 historical candles chahiye. Gold historical dataset load karo.</p>';return;}
- const cfg=options.config||{},strategyName=cfg.name||"Regime-Adaptive Breakout V1",cap0=Number(options.capital??document.getElementById("btCapital")?.value??10000),riskPct=0.0025,cost=0.0005,look=cfg.lookback??40,minAdx=cfg.minAdx??20,expansionMult=cfg.expansionMult??1.1,stopAtr=cfg.stopAtr??2,trailAtr=cfg.trailAtr??3,partialR=cfg.partialR??2,timeExitBars=cfg.timeExitBars??120;
+ const fmt=x=>Number.isFinite(x)?x.toFixed(2):"∞"; const cfg=options.config||{},strategyName=cfg.name||"Regime-Adaptive Breakout V1",cap0=Number(options.capital??document.getElementById("btCapital")?.value??10000),riskPct=0.0025,cost=0.0005,look=cfg.lookback??40,minAdx=cfg.minAdx??20,expansionMult=cfg.expansionMult??1.1,stopAtr=cfg.stopAtr??2,trailAtr=cfg.trailAtr??3,partialR=cfg.partialR??2,timeExitBars=cfg.timeExitBars??120;
  if(!(cap0>0)){out.textContent="Starting capital invalid.";return;}
  const n=d.length,startIndex=Math.max(201,Number(options.startIndex??201)),endIndex=Math.min(n-1,Number(options.endIndex??n-1)),cl=d.map(x=>x.close),ema=(period)=>{const a=new Array(n),k=2/(period+1);let e=cl[0];for(let i=0;i<n;i++){e=i===0?cl[i]:cl[i]*k+e*(1-k);a[i]=e;}return a;};
  const e50=ema(50),e200=ema(200),atr=new Array(n).fill(NaN),adx=new Array(n).fill(NaN),tr=new Array(n).fill(0),pdm=new Array(n).fill(0),mdm=new Array(n).fill(0);
@@ -1394,7 +1394,7 @@ function runAdaptiveBreakoutV1(options={}){
  }
  if(pos){const b=d[endIndex];closePosition(b.close,pos.remaining,"End of data",b.date);}
  const wins=trades.filter(t=>t.pnl>0),losses=trades.filter(t=>t.pnl<0),grossWin=wins.reduce((a,t)=>a+t.pnl,0),grossLoss=Math.abs(losses.reduce((a,t)=>a+t.pnl,0)),pf=grossLoss?grossWin/grossLoss:Infinity,ret=(equity/cap0-1)*100;
- const bh=(d[endIndex].close/d[startIndex].close-1)*100,bhQty=cap0/(d[startIndex].close*(1+cost)),bhNet=((bhQty*d[endIndex].close*(1-cost))/cap0-1)*100,exposurePct=100*exposureBars/Math.max(1,endIndex-startIndex+1),avgExposurePct=exposureBars?exposureNotionalSum/exposureBars:0,bullCapturePct=bullTrendBars?100*bullTrendCapturedBars/bullTrendBars:0,fmt=x=>Number.isFinite(x)?x.toFixed(2):"∞";
+ const bh=(d[endIndex].close/d[startIndex].close-1)*100,bhQty=cap0/(d[startIndex].close*(1+cost)),bhNet=((bhQty*d[endIndex].close*(1-cost))/cap0-1)*100,exposurePct=100*exposureBars/Math.max(1,endIndex-startIndex+1),avgExposurePct=exposureBars?exposureNotionalSum/exposureBars:0,bullCapturePct=bullTrendBars?100*bullTrendCapturedBars/bullTrendBars:0;
  const summary={strategy:strategyName,symbol:document.getElementById("autoSymbol")?.value||"Loaded dataset",start:d[startIndex].date,end:d[endIndex].date,capital:cap0,final:equity,returnPct:ret,trades,signals,winRate:trades.length?wins.length/trades.length*100:0,pf,maxDD,buyHold:bh,buyHoldNet:bhNet,exposureBars,exposurePct,avgExposurePct,bullTrendBars,bullTrendCapturedBars,bullCapturePct,blockedDaily,partialCount,equityCurve};
  if(options.quiet)return summary;
  window.latestAdaptiveBreakoutV1=summary;
