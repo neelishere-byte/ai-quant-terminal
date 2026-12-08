@@ -27,7 +27,7 @@ jobs:
           python -m pip install --disable-pip-version-check pandas yfinance
           python -m unittest discover -s tests -v
 
-      - name: Test multi-market backtest engine
+      - name: Test multi-market and robustness research engines
         run: python -m unittest discover -s tests -v
 
       - name: Validate inline JavaScript syntax
@@ -133,11 +133,16 @@ jobs:
           python -m py_compile backtest-engine/multi_market_backtest.py
           python backtest-engine/multi_market_backtest.py --capital 10000 --risk-pct 0.25 --fee-bps 5 --slippage-bps 5
 
-      - name: Upload multi-market research report
+      - name: Run walk-forward and Monte Carlo robustness research
+        run: python research-engine/robustness_research.py
+
+      - name: Upload combined research reports
         uses: actions/upload-artifact@v4
         with:
-          name: multi-market-backtest-report
-          path: reports/multi-market-backtest.json
+          name: multi-market-research-reports
+          path: |
+            reports/multi-market-backtest.json
+            reports/robustness-research.json
           if-no-files-found: error
           retention-days: 30
 
