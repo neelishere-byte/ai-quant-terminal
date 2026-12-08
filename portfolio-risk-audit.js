@@ -122,3 +122,56 @@ function attachLiveMarketRiskInputs(){
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(attachLiveMarketRiskInputs,500));else setTimeout(attachLiveMarketRiskInputs,500);
 })();
+
+(function(){
+function initWalkForwardPortfolioLab(){
+ if(document.getElementById("walkForwardPortfolioLab"))return;
+ const anchor=document.getElementById("multiMarketAllocator");if(!anchor)return;
+ const p=document.createElement("section");p.id="walkForwardPortfolioLab";p.className="panel";
+ p.style.cssText="margin:16px 0 24px;padding:20px;border:1px solid var(--border,#334155);border-radius:16px;background:var(--card,rgba(15,23,42,.55))";
+ p.innerHTML='<h2 style="margin:0 0 6px">Walk-Forward Multi-Market Portfolio Backtest</h2><p class="muted" style="margin:0 0 14px">No-lookahead rolling allocation: weights use only the previous 90 common daily returns and rebalance every 21 sessions. Includes turnover costs. Historical research only.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px"><div class="card"><label>Lookback sessions</label><input id="wfLookback" type="number" min="30" max="500" value="90" style="width:100%"></div><div class="card"><label>Rebalance frequency</label><input id="wfRebalance" type="number" min="5" max="126" value="21" style="width:100%"></div><div class="card"><label>Cost per side (%)</label><input id="wfCost" type="number" min="0" max="2" step="0.01" value="0.05" style="width:100%"></div><div class="card"><label>Per-market weight cap (%)</label><input id="wfCap" type="number" min="20" max="100" value="35" style="width:100%"></div></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button id="wfRun" type="button">Run Walk-Forward Portfolio Test</button><button id="wfExport" type="button" class="secondary">Export Daily Equity CSV</button></div><div id="wfResults" style="margin-top:14px"></div><p id="wfNote" class="muted" style="margin:10px 0 0">Requires at least two markets with 100+ aligned daily returns. Starting capital $10,000. Equal-weight benchmark uses the same common dates and costs.</p>';
+ anchor.insertAdjacentElement("afterend",p);
+ let latest=null;
+ const $=id=>document.getElementById(id),fmt=v=>Number.isFinite(v)?v.toFixed(2):"—";
+ function load(){
+  const defs=[["gold_futures","Gold Futures"],["silver","Silver"],["crude_oil","Crude Oil"],["nifty50","NIFTY 50"],["bitcoin","Bitcoin"]],maps={};
+  if(typeof dashboardMarketData==="undefined"||!dashboardMarketData)throw new Error("Bundled historical market data is not loaded.");
+  defs.forEach(([key,name])=>{const raw=dashboardMarketData[key]?.candles;if(!Array.isArray(raw))return;const d=raw.map(x=>({date:String(x.date||""),close:Number(x.close)})).filter(x=>x.date&&Number.isFinite(x.close)&&x.close>0).sort((a,b)=>a.date.localeCompare(b.date));const m={};for(let i=1;i<d.length;i++)m[d[i].date]=d[i].close/d[i-1].close-1;if(Object.keys(m).length>=100)maps[name]=m});
+  const names=Object.keys(maps);if(names.length<2)throw new Error("At least two markets with 100+ returns are required.");
+  const sets=names.map(n=>new Set(Object.keys(maps[n]))),dates=[...sets[0]].filter(d=>sets.every(s=>s.has(d))).sort();
+  if(dates.length<150)throw new Error("At least 150 common daily sessions are required for a 90-session warm-up and test.");
+  return {names,dates,returns:dates.map(d=>names.map(n=>maps[n][d]))};
+ }
+ function allocate(hist,cap){
+  const n=hist[0].length,vol=[];
+  for(let j=0;j<n;j++){const a=hist.map(r=>r[j]),m=a.reduce((x,y)=>x+y,0)/a.length,v=a.reduce((x,y)=>x+(y-m)**2,0)/Math.max(1,a.length-1);vol.push(Math.sqrt(v))}
+  const inv=vol.map(v=>v>1e-12?1/v:0),w=Array(n).fill(0);let active=inv.map((v,i)=>i).filter(i=>inv[i]>0),remain=1;
+  for(let k=0;k<n+1&&active.length;k++){const total=active.reduce((a,i)=>a+inv[i],0);if(!total)break;const capped=active.filter(i=>remain*inv[i]/total>cap);if(!capped.length){active.forEach(i=>w[i]=remain*inv[i]/total);remain=0;break;}capped.forEach(i=>{w[i]=cap;remain-=cap});active=active.filter(i=>!capped.includes(i))}
+  return w;
+ }
+ function stats(path){const rs=path.map(x=>x.r),n=rs.length;if(!n)return null;let eq=10000,peak=eq,dd=0;const curve=[];rs.forEach((r,i)=>{eq*=1+r;peak=Math.max(peak,eq);dd=Math.min(dd,(eq/peak-1)*100);curve.push({date:path[i].date,equity:eq,return:r*100})});const mean=rs.reduce((a,b)=>a+b,0)/n,variance=rs.reduce((a,b)=>a+(b-mean)**2,0)/Math.max(1,n-1),sorted=[...rs].sort((a,b)=>a-b),tail=Math.max(1,Math.ceil(n*.05));return {ret:(eq/10000-1)*100,annVol:Math.sqrt(variance*252)*100,dd,sharpe:variance>0?mean/Math.sqrt(variance)*Math.sqrt(252):0,var95:-sorted[Math.floor(n*.05)]*100,es95:-sorted.slice(0,tail).reduce((a,b)=>a+b,0)/tail*100,equity:eq,curve}}
+ function run(){
+  try{
+   const {names,dates,returns}=load(),look=Math.max(30,Math.min(500,Math.floor(Number($("wfLookback").value)||90))),freq=Math.max(5,Math.min(126,Math.floor(Number($("wfRebalance").value)||21))),cost=Math.max(0,Number($("wfCost").value)||0)/100,cap=Math.max(.2,Math.min(1,(Number($("wfCap").value)||35)/100));
+   if(cap*names.length<.9999)throw new Error("Weight cap too low to allocate 100% across available markets.");
+   const wf=[],bench=[];let weights=Array(names.length).fill(1/names.length),prev=weights.slice(),lastRebalance=-freq,turnoverTotal=0;
+   for(let t=look;t<dates.length;t++){
+    let turnover=0;
+    if(t-lastRebalance>=freq){weights=allocate(returns.slice(t-look,t),cap);turnover=weights.reduce((a,w,i)=>a+Math.abs(w-prev[i]),0);turnoverTotal+=turnover;prev=weights.slice();lastRebalance=t;}
+    const gross=weights.reduce((a,w,i)=>a+w*returns[t][i],0);
+    wf.push({date:dates[t],r:gross-turnover*cost});
+    const equal=returns[t].reduce((a,r)=>a+r,0)/names.length;
+    bench.push({date:dates[t],r:equal});
+   }
+   const a=stats(wf),b=stats(bench);if(!a||!b)throw new Error("No out-of-sample returns generated.");
+   latest={names,from:dates[look],to:dates[dates.length-1],lookback:look,frequency:freq,costPct:cost*100,capPct:cap*100,turnover:turnoverTotal,weighted:a,benchmark:b};
+   const cards=(label,x)=>'<div class="card"><b>'+label+'</b><div class="grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px">'+[['Net return',fmt(x.ret)+'%'],['Annualized volatility',fmt(x.annVol)+'%'],['Max drawdown',fmt(x.dd)+'%'],['Sharpe (0% rf)',fmt(x.sharpe)],['VaR 95% / day',fmt(x.var95)+'%'],['ES 95% / day',fmt(x.es95)+'%'],['Final equity','$'+fmt(x.equity)],['Test sessions',x.curve.length]].map(([k,v])=>'<div class="metric-card"><small>'+k+'</small><h3>'+v+'</h3></div>').join("")+'</div></div>';
+   $("wfResults").innerHTML='<p class="muted">Out-of-sample window: '+latest.from+' → '+latest.to+' · Markets: '+names.join(", ")+' · '+look+'-session trailing volatility · '+freq+'-session rebalance · '+fmt(cost*100)+'% cost per 1.0 turnover.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px">'+cards("Inverse-Volatility Walk-Forward",a)+cards("Equal-Weight Benchmark",b)+'</div><div class="card" style="margin-top:12px"><small>Total allocation turnover (one-way absolute weight changes)</small><h3>'+fmt(turnoverTotal)+'</h3><p class="muted">No future data used for weights: each rebalance uses only the preceding lookback window. Costs are approximated as turnover × cost per side; taxes, financing, market impact and asset-specific trading calendars are not included.</p></div>';
+   $("wfNote").textContent="Research only. Historical results are not forecasts. Static generic daily returns; no broker contract sizing.";
+  }catch(e){$("wfResults").textContent=e.message||String(e)}
+ }
+ $("wfRun").addEventListener("click",run);
+ $("wfExport").addEventListener("click",()=>{if(!latest)run();if(!latest)return;const rows=[["strategy","date","equity","daily_return_pct"],...latest.weighted.curve.map(x=>["inverse_vol_walk_forward",x.date,x.equity,x.return]),...latest.benchmark.curve.map(x=>["equal_weight_benchmark",x.date,x.equity,x.return])];const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="walk-forward-multi-market-equity.csv";a.click();URL.revokeObjectURL(url)});
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(initWalkForwardPortfolioLab,600));else setTimeout(initWalkForwardPortfolioLab,600);
+})();
