@@ -2598,7 +2598,7 @@ document.getElementById("exportStrategyDiscovery")?.addEventListener("click",()=
   home.className="aqt-home-view";
   home.id="aqt-home";
   if(hero)home.appendChild(hero);
-  if(kpis)home.appendChild(kpis);
+  if(kpis)kpis.remove();
   const homeTitle=document.createElement("div");
   homeTitle.className="aqt-home-heading";
   homeTitle.innerHTML='<div><span>YOUR WORKSPACE</span><h2>Choose a workspace</h2><p>All tools are organized inside these cards. Open only what you need.</p></div><span class="aqt-home-live">● DEMO MODE</span>';
@@ -2660,122 +2660,7 @@ document.getElementById("exportStrategyDiscovery")?.addEventListener("click",()=
 
 </script>
 
-<script id="aqt-workspace-navigation">
-(function(){
-  "use strict";
-  const main=document.querySelector("main");
-  if(!main||document.getElementById("aqtWorkspaceLayer"))return;
-  const all=Array.from(main.children);
-  const findIndex=id=>all.findIndex(n=>n.matches&&n.matches("h2#"+id));
-  const market=findIndex("market-dashboard"),results=findIndex("performance-center"),
-        research=findIndex("research-center"),strategy=findIndex("strategy-lab"),
-        paper=findIndex("paper-terminal");
-  if([market,results,research,strategy,paper].some(x=>x<0))return;
 
-  const riskStart=all.findIndex((n,i)=>i>paper&&n.tagName==="H2"&&/Risk Management Audit Simulator/.test(n.textContent||""));
-  const defs=[
-    {id:"markets",title:"Market Dashboard",desc:"Market selection, historical charts and watchlist",icon:"◉",accent:"#56d7e5",bg:"#10333d",glow:"rgba(86,215,229,.65)",start:market,end:results},
-    {id:"results",title:"Performance & Results",desc:"Backtest snapshots, validation report and account analytics",icon:"▥",accent:"#a98aff",bg:"#2a2048",glow:"rgba(169,138,255,.65)",start:results,end:research},
-    {id:"research",title:"AI Research Center",desc:"Research workspace and forward demo tracker",icon:"✧",accent:"#67dfb3",bg:"#12392f",glow:"rgba(103,223,179,.65)",start:research,end:strategy},
-    {id:"strategy",title:"Strategy Lab",desc:"Backtesting, optimization, market regimes and news studies",icon:"⌁",accent:"#77a8ff",bg:"#192e50",glow:"rgba(119,168,255,.65)",start:strategy,end:paper},
-    {id:"paper",title:"Paper Trading",desc:"Demo orders, positions, risk controls and signal journal",icon:"▣",accent:"#ffb86b",bg:"#49301d",glow:"rgba(255,184,107,.65)",start:paper,end:riskStart>paper?riskStart:all.length},
-  ];
-  if(riskStart>paper)defs.push({id:"risk",title:"Portfolio & Risk Lab",desc:"Risk audits, sizing, stress tests and portfolio simulators",icon:"⬡",accent:"#ff83b6",bg:"#48243a",glow:"rgba(255,131,182,.65)",start:riskStart,end:all.length});
-
-  const nav=main.querySelector(".topnav");if(nav)nav.remove();
-  const layer=document.createElement("div");layer.id="aqtWorkspaceLayer";layer.className="aqt-workspace-layer";
-  layer.setAttribute("aria-hidden","true");
-  const top=document.createElement("div");top.className="aqt-workspace-top";
-  const brand=document.createElement("div");brand.className="aqt-workspace-brand";
-  brand.innerHTML="<strong>AI QUANT TERMINAL 3.0</strong><small>WORKSPACE · DEMO ONLY · LIVE ORDERS DISABLED</small>";
-  const actions=document.createElement("div");actions.className="aqt-workspace-actions";
-  const back=document.createElement("button");back.type="button";back.textContent="← Dashboard";back.className="aqt-workspace-close";
-  const close=document.createElement("button");close.type="button";close.textContent="✕ Close";close.className="aqt-workspace-close";
-  actions.append(back,close);top.append(brand,actions);layer.appendChild(top);
-  const body=document.createElement("div");body.className="aqt-workspace-body";layer.appendChild(body);
-  const panels={};
-
-  function collapseModules(content,rootHeading){
-    const nodes=Array.from(content.childNodes);content.replaceChildren();
-    for(let i=0;i<nodes.length;i++){
-      const node=nodes[i];
-      if(node.nodeType===1&&node.tagName==="H2"&&node!==rootHeading){
-        const details=document.createElement("details");details.className="aqt-submodule";
-        const summary=document.createElement("summary");summary.textContent=(node.textContent||"Workspace").trim();
-        const inner=document.createElement("div");inner.className="aqt-submodule-content";
-        details.append(summary);inner.append(node);
-        while(i+1<nodes.length&&!(nodes[i+1].nodeType===1&&nodes[i+1].tagName==="H2"))inner.append(nodes[++i]);
-        details.append(inner);content.append(details);
-      }else content.append(node);
-    }
-  }
-
-  defs.forEach(def=>{
-    const panel=document.createElement("section");panel.className="aqt-workspace-panel";panel.dataset.workspace=def.id;
-    const content=document.createElement("div");content.className="aqt-workspace-content";
-    const segment=all.slice(def.start,def.end);
-    segment.forEach(n=>content.append(n));
-    const rootHeading=content.querySelector(":scope > h2");
-    collapseModules(content,rootHeading);
-    panel.append(content);body.append(panel);panels[def.id]=panel;
-  });
-
-  const launcher=document.createElement("section");launcher.className="aqt-home-launcher";
-  launcher.innerHTML='<div class="aqt-home-title"><div><h2>Choose Your Workspace</h2><p>Open a module only when you need it. Your research tools stay organized inside.</p></div><span class="badge-lite">6 WORKSPACES</span></div>';
-  const grid=document.createElement("div");grid.className="aqt-launch-grid";
-  defs.forEach(def=>{
-    const button=document.createElement("button");button.type="button";button.className="aqt-launch-card";
-    button.style.setProperty("--aqt-accent",def.accent);button.style.setProperty("--aqt-bg",def.bg);button.style.setProperty("--aqt-glow",def.glow);button.style.setProperty("--aqt-border",def.accent+"55");
-    const icon=document.createElement("span");icon.className="aqt-launch-icon";icon.textContent=def.icon;
-    const title=document.createElement("strong");title.textContent=def.title;
-    const desc=document.createElement("small");desc.textContent=def.desc;
-    const open=document.createElement("span");open.className="aqt-launch-open";open.textContent="OPEN →";
-    button.append(icon,title,desc,open);button.addEventListener("click",()=>openWorkspace(def.id));grid.append(button);
-  });
-  launcher.append(grid);
-  const foot=document.createElement("div");foot.className="aqt-home-foot";foot.textContent="Historical data and simulated results only · Broker connection not connected · Live orders disabled.";
-  launcher.append(foot);main.append(launcher);
-
-  function closeWorkspace(){
-    layer.classList.remove("is-open");layer.setAttribute("aria-hidden","true");document.body.classList.remove("aqt-modal-open");
-    Object.values(panels).forEach(p=>p.classList.remove("is-active"));
-  }
-  function openWorkspace(id){
-    Object.values(panels).forEach(p=>p.classList.toggle("is-active",p.dataset.workspace===id));
-    layer.classList.add("is-open");layer.setAttribute("aria-hidden","false");document.body.classList.add("aqt-modal-open");
-    layer.scrollTop=0;back.focus({preventScroll:true});
-  }
-  back.addEventListener("click",closeWorkspace);close.addEventListener("click",closeWorkspace);
-  layer.addEventListener("click",e=>{if(e.target===layer)closeWorkspace();});
-  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&layer.classList.contains("is-open"))closeWorkspace();});
-  document.body.append(layer);
-
-  // HOME MUST CONTAIN ONLY THE SMALL HEADER AND WORKSPACE LAUNCH CARDS.
-  // Move all metrics, status reports and result panels out of the landing view.
-  ["overviewKpis","release-scope"].forEach(id=>{
-    const node=document.getElementById(id);
-    if(node)node.remove();
-  });
-  const status=main.querySelector(":scope > .status");
-  if(status){status.textContent="● SYSTEM ONLINE  ·  DEMO ONLY  ·  LIVE ORDERS DISABLED";status.style.margin="8px 0";status.style.padding="7px 11px";status.style.fontSize="11px";}
-  const hero=main.querySelector(":scope > .hero");
-  if(hero){
-    hero.style.padding="14px 18px";
-    hero.style.margin="8px 0 16px";
-    const p=hero.querySelector("p");
-    if(p)p.textContent="Global markets · Quant research · Paper trading";
-    const kicker=hero.querySelector(".hero-kicker");
-    if(kicker)kicker.textContent="AI QUANT TERMINAL 3.0";
-    const h=hero.querySelector("h2");
-    if(h)h.textContent="Dashboard";
-  }
-  launcher.querySelector(".aqt-home-title p").textContent="Choose a card to open its complete workspace. Code, reports, results and tools are hidden until opened.";
-  const badge=launcher.querySelector(".badge-lite");
-  if(badge)badge.textContent=defs.length+" WORKSPACES";
-  launcher.style.margin="12px 0 24px";
-  main.style.paddingTop="10px";
-})();
-</script>
 
 </body>
 </html>
