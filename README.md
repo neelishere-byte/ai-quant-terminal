@@ -1,27 +1,27 @@
 # AI Quant Terminal 3.0
 
-**Research and paper-trading dashboard · Demo data only · Live orders disabled**
+**Multi-market research dashboard · Historical backtesting · Paper trading only · Live orders disabled**
 
 Live site: https://neelishere-byte.github.io/ai-quant-terminal/
 
-## What is included
+## Product status
 
-The home page is a compact dashboard. Each card opens a separate workspace; use **Back to Dashboard** to return.
+The deployed V1 is a research and paper-trading application. It is not a broker-connected trading bot and it does not place real orders. The home screen is intentionally compact: each of the six module cards opens its own workspace, and **Back to Dashboard** returns home.
 
-1. **Market Dashboard** — market/category selection, historical market data, charts and watchlist.
-2. **AI Research Center** — research tools, market/event studies and forward-demo tracking.
-3. **Performance & Results** — strategy snapshots, validation results and performance summaries.
-4. **Strategy Lab** — historical CSV backtests, walk-forward tests, robustness/cost checks, regime research, strategy discovery and multi-market research.
-5. **Forward Demo Bot** — prospective paper-test tracking; it is not connected to a broker.
-6. **Paper Trading** — virtual orders, open/closed positions, stop-loss/take-profit controls, signal journal and risk-audit simulators.
+## Workspaces
 
-Existing tools and result panels are kept inside their workspaces rather than placed on the home dashboard.
+1. **Market Dashboard** — published historical OHLC data, market/category selection, charts and watchlist.
+2. **AI Research Center** — research and forward-demo workspace.
+3. **Performance & Results** — backtest and research result summaries.
+4. **Strategy Lab** — CSV backtests, multi-market out-of-sample tests, walk-forward robustness and Monte Carlo research.
+5. **Forward Demo Bot** — prospective paper-test tracking; no broker connection.
+6. **Paper Trading** — virtual orders, positions, stop-loss/take-profit and risk controls. Account state is stored locally in the browser.
 
-## Historical data
+## Published historical data
 
-The published data file is `data/market-data.json`. At the time of this README update it contains five daily OHLC datasets:
+The current public bundle is `data/market-data.json`. It contains five daily OHLC datasets (the counts below are the latest verified baseline; the collector may update them):
 
-| Dataset | Yahoo Finance symbol | Candles |
+| Dataset | Yahoo Finance symbol | Baseline candles |
 |---|---|---:|
 | Gold futures | `GC=F` | 2,514 |
 | Silver futures | `SI=F` | 2,513 |
@@ -29,50 +29,56 @@ The published data file is `data/market-data.json`. At the time of this README u
 | NIFTY 50 | `^NSEI` | 2,466 |
 | Bitcoin | `BTC-USD` | 3,652 |
 
-Dates and counts change when the data refresh workflow succeeds. The source is Yahoo Finance through `yfinance`; availability, adjustments, delays and history length are controlled by that provider. The data is daily historical OHLC, not a live quote feed.
+This is historical daily data, not streaming prices or tick-level data. The source is Yahoo Finance via `yfinance`; availability, adjustments, delays and history length are controlled by that provider.
 
-### Refreshing data
+### Broader collection pipeline
 
-- GitHub Actions workflow: **Refresh historical market data**
-- Schedule: weekdays at 01:25 UTC; it can also be run manually from the Actions tab.
-- The workflow requests up to ten years of daily candles for gold futures, spot gold, silver, crude oil, NIFTY 50 and Bitcoin.
-- If a symbol download fails, the workflow retains its previous dataset for that symbol and records the failure in `refresh_failures`.
-- A successful refresh commits updated data to `data/market-data.json`.
+`data-engine/collector.py` is configured to request up to ten years of daily history for 31 symbols across Indian and US equities, forex, crypto, metals, energy and indices. Configuration does not mean every symbol has already been downloaded or published. The current published dashboard bundle remains the five datasets listed above until a collection run succeeds.
+
+Run **Global historical research data collection** from the repository's GitHub Actions tab (or wait for its weekly Sunday schedule, 02:45 UTC). The workflow downloads history, validates OHLC rows, publishes valid CSV datasets into `data/market-data.json`, commits changes, and uploads the collection report and source files as an artifact. Failed or invalid symbols must not be treated as available dashboard data.
+
+## Research methodology and limitations
+
+- Multi-market backtests use a chronological 70/30 train/test split and account for configured fees and slippage.
+- The robustness report evaluates three sequential out-of-sample windows with fixed parameters and a deterministic 500-path bootstrap Monte Carlo resampling of observed OOS trade returns.
+- Monte Carlo resampling is a scenario analysis, not a forecast; it does not preserve all time-series dependence or model every market regime.
+- Position sizing uses generic units. It is **not** a broker contract-sizing or futures-margin model. Contract multipliers, exchange margin, financing, dividends, market-specific trading calendars and actual execution rules are not fully modeled.
+- Historical performance is not a promise of future results. Backtests can be affected by data quality, survivorship, look-ahead, costs and execution assumptions.
 
 ## Validation and deployment
 
-The **Validate AI Quant Terminal** workflow runs on pushes and pull requests to `main`. It checks:
+The **Validate AI Quant Terminal** GitHub Actions workflow checks:
+- Python collector, multi-market backtest and robustness-engine tests.
+- Inline JavaScript syntax and research/data integration script compilation.
+- Published market-data JSON structure and OHLC consistency.
+- Out-of-sample backtest and walk-forward/Monte Carlo report generation.
+- Dashboard workspace navigation, critical controls and the demo-only safety guard.
 
-- Inline JavaScript syntax.
-- Historical market-data JSON structure and OHLC consistency.
-- Required demo-only safety labels and critical paper-trading controls.
-- Six workspace entry points, dashboard return navigation and representative existing feature controls.
-
-GitHub Pages deploys the site from the repository. Check the **Actions** tab for the latest validation and Pages deployment result.
+GitHub Pages deploys the static site. The latest known successful validation and Pages deployment are recorded in the repository's **Actions** tab; always check the newest run for current status.
 
 ## Run locally
 
-This is a static web app. From the repository root, run a local static server, for example:
+This is a static web application. From the repository root:
 
 ```bash
 python -m http.server 8000
 ```
 
-Then open http://localhost:8000/ in a browser.
+Open http://localhost:8000/ in a browser.
 
-## Safety and limitations
+## Safety
 
-- **No live trading:** this release is for historical research and virtual/paper workflows. It does not place real broker orders.
-- **Not investment advice:** backtests and simulations are historical experiments, not forecasts or guarantees.
-- **Execution assumptions:** results can differ from real fills because of spreads, commissions, slippage, liquidity, contract specifications, market hours and data quality.
-- **Data coverage:** the current published daily data bundle contains the five datasets listed above. It is not a complete feed for every global market or every listed instrument.
-- **Paper account:** virtual account state is stored in the browser; clearing browser storage or changing browsers/devices can affect that local state.
+- **Live trading is disabled.** No real broker orders are placed.
+- Paper trading is simulated; browser-local account state can be lost when browser storage is cleared or another browser/device is used.
+- Research outputs are educational experiments, not investment advice or guaranteed returns.
 
 ## Repository layout
 
 - `index.html` — dashboard, workspaces and browser-side research/paper interface.
-- `portfolio-risk-audit.js` — additional portfolio risk-audit logic.
 - `data/market-data.json` — published historical OHLC datasets.
-- `data-engine/collector.py` — broader multi-market historical data collector.
-- `.github/workflows/refresh-market-data.yml` — scheduled/manual market-data refresh.
-- `.github/workflows/validate-terminal.yml` — automated checks on repository changes.
+- `data-engine/collector.py` — broader multi-market history collector.
+- `data-engine/publish_market_data.py` — validates and publishes collected datasets.
+- `backtest-engine/multi_market_backtest.py` — multi-market chronological backtest.
+- `research-engine/robustness_research.py` — walk-forward and Monte Carlo robustness research.
+- `.github/workflows/global-history-collection.yml` — scheduled/manual data collection and publishing.
+- `.github/workflows/validate-terminal.yml` — automated validation.
