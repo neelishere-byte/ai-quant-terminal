@@ -353,6 +353,11 @@ th{color:var(--mint);font-weight:750;background:#101a2b}
   <div id="adaptiveMonteCarloV1Results"></div>
   <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button id="runAdaptiveWalkForwardV1" type="button">Run 3-Window Walk-Forward Test</button></div>
   <div id="adaptiveWalkForwardV1Results"></div>
+  <hr style="border-color:#293b57;margin:24px 0">
+  <h3>Global Multi-Market Validation · V1 Fixed Rules</h3>
+  <p class="muted">Same V1 parameters, 0.25% risk and 0.05% cost per side across all bundled markets. Chronological 70/30 split; no per-market optimization. Generic units only, not broker contract sizing.</p>
+  <button id="runMultiMarketBacktest" type="button">Run 5-Market Backtest</button>
+  <div id="multiMarketResults"></div>
 
   <div id="btStatus" class="status">CSV upload backtest: waiting for a CSV file. Other strategy tests report in their own result panels above.</div>
   <div id="btResults" class="grid"></div>
@@ -1388,6 +1393,47 @@ document.getElementById("exportRegimeResearch")?.addEventListener("click",()=>{
  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="ai-quant-regime-research.csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
 });
 
+
+
+function runMultiMarketBacktest(){
+ const out=document.getElementById("multiMarketResults"),markets=dashboardMarketData||{};
+ const keys=["gold_futures","silver","crude_oil","nifty50","bitcoin"];
+ const labels={gold_futures:"Gold Futures",silver:"Silver",crude_oil:"Crude Oil",nifty50:"NIFTY 50",bitcoin:"Bitcoin"};
+ if(!keys.some(k=>Array.isArray(markets[k]?.candles))){out.innerHTML='<p class="muted">Market data abhi load nahi hua. Page refresh karke dobara try karo.</p>';return;}
+ const original=candleData,cap=Number(document.getElementById("btCapital")?.value||10000),rows=[];
+ out.innerHTML='<p class="muted">Running identical V1 rules across available markets…</p>';
+ try{
+  for(const key of keys){
+   const raw=markets[key]?.candles;
+   if(!Array.isArray(raw))continue;
+   const d=raw.map(x=>({date:x.date,open:+x.open,high:+x.high,low:+x.low,close:+x.close}))
+    .filter(x=>x.date&&[x.open,x.high,x.low,x.close].every(Number.isFinite)&&x.high>=x.low&&x.close>0);
+   if(d.length<500){rows.push({market:labels[key],ticker:markets[key]?.ticker||key,n:d.length,error:"Insufficient candles"});continue;}
+   candleData=d;
+   const split=Math.floor(d.length*.7);
+   const train=runAdaptiveBreakoutV1({startIndex:201,endIndex:split-1,capital:cap,quiet:true});
+   const test=runAdaptiveBreakoutV1({startIndex:split,endIndex:d.length-1,capital:cap,quiet:true});
+   rows.push({market:labels[key],ticker:markets[key]?.ticker||key,n:d.length,start:d[split].date,end:d.at(-1).date,
+    trainReturn:train.returnPct,testReturn:test.returnPct,trades:test.trades.length,winRate:test.winRate,pf:test.pf,dd:test.maxDD,bh:test.buyHoldNet});
+  }
+ }catch(e){out.innerHTML='<p class="muted">Backtest error: '+String(e.message||e)+'</p>';candleData=original;return;}
+ candleData=original;window.latestMultiMarketV1=rows;
+ const f=x=>Number.isFinite(x)?x.toFixed(2):"—";
+ const valid=rows.filter(x=>Number.isFinite(x.testReturn));
+ const best=[...valid].sort((a,b)=>b.testReturn-a.testReturn)[0];
+ out.innerHTML='<p><b>5-market V1 comparison · fixed parameters · 70/30 chronological split</b></p>'+
+ '<div class="grid">'+valid.map(x=>'<div class="card"><small>'+x.market+' · '+x.ticker+'</small><div class="price">'+f(x.testReturn)+'%</div><small>OOS return · '+x.trades+' trades</small><p class="muted">Win '+f(x.winRate)+'% · PF '+f(x.pf)+' · DD '+f(x.dd)+'%</p><p class="muted">Buy &amp; Hold after costs '+f(x.bh)+'%</p></div>').join("")+'</div>'+
+ '<div style="overflow:auto"><table><tr><th>Market</th><th>Candles</th><th>OOS period</th><th>Train return</th><th>OOS return</th><th>Trades</th><th>Win rate</th><th>PF</th><th>Max DD</th><th>Buy &amp; Hold net</th></tr>'+
+ rows.map(x=>'<tr><td>'+x.market+' ('+x.ticker+')</td><td>'+x.n+'</td><td>'+(x.start||x.error||"—")+' → '+(x.end||"—")+'</td><td>'+f(x.trainReturn)+'%</td><td>'+f(x.testReturn)+'%</td><td>'+(x.trades??"—")+'</td><td>'+f(x.winRate)+'%</td><td>'+f(x.pf)+'</td><td>'+f(x.dd)+'%</td><td>'+f(x.bh)+'%</td></tr>').join("")+'</table></div>'+
+ '<p class="muted">'+(best?'Highest OOS return in this sample: '+best.market+'. ':'')+'This is a cross-market historical comparison, not proof of future profitability. Trade counts, instrument-specific contract values, spreads, funding, market hours and data quality must be reviewed before paper deployment. Same fixed V1 settings; no optimization by market.</p>'+
+ '<button id="exportMultiMarketCsv" type="button">Export Multi-Market CSV</button>';
+ document.getElementById("exportMultiMarketCsv")?.addEventListener("click",()=>{
+  const cols=["market","ticker","n","start","end","trainReturn","testReturn","trades","winRate","pf","dd","bh"];
+  const csv=[cols.join(","),...rows.map(r=>cols.map(k=>'"'+String(r[k]??"").replace(/"/g,'""')+'"').join(","))].join("\\r\\n");
+  const url=URL.createObjectURL(new Blob(["\\uFEFF"+csv],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=url;a.download="multi-market-v1-comparison.csv";a.click();URL.revokeObjectURL(url);
+ });
+}
+document.getElementById("runMultiMarketBacktest")?.addEventListener("click",runMultiMarketBacktest);
 
 function runAdaptiveBreakoutV1(options={}){
  const out=document.getElementById(options.outputId||"adaptiveBreakoutV1Results"),d=candleData;
