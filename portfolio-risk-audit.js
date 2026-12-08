@@ -404,3 +404,65 @@ function initPortfolioPositionOptimizer(){
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(initPortfolioPositionOptimizer,1900));else setTimeout(initPortfolioPositionOptimizer,1900);
 })();
+(function(){
+function initOptimizerValidationLab(){
+ if(document.getElementById("optimizerValidationLab"))return;
+ const anchor=document.getElementById("portfolioPositionOptimizer")||document.getElementById("dynamicPositionSizer")||document.getElementById("integratedPortfolioStress");if(!anchor)return;
+ const p=document.createElement("section");p.id="optimizerValidationLab";p.className="panel";
+ p.style.cssText="margin:16px 0 24px;padding:20px;border:1px solid var(--border,#334155);border-radius:16px;background:var(--card,rgba(15,23,42,.55))";
+ p.innerHTML='<h2 style="margin:0 0 6px">Optimizer Validation · Walk-Forward + Monte Carlo</h2><p class="muted" style="margin:0 0 14px">Tests a fixed inverse-volatility portfolio allocation on three chronological out-of-sample windows, then block-bootstraps only those OOS daily returns. No parameter search or broker execution.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px"><label>Training lookback (sessions)<input id="ovLook" type="number" min="60" max="500" value="90" step="5" style="width:100%"></label><label>Rebalance frequency (sessions)<input id="ovFreq" type="number" min="5" max="126" value="21" step="1" style="width:100%"></label><label>Max weight per market (%)<input id="ovCap" type="number" min="10" max="100" value="35" step="1" style="width:100%"></label><label>Trading cost per side (%)<input id="ovCost" type="number" min="0" max="1" value="0.05" step="0.01" style="width:100%"></label><label>Monte Carlo paths<input id="ovPaths" type="number" min="100" max="5000" value="500" step="100" style="width:100%"></label><label>Drawdown breach threshold (%)<input id="ovDD" type="number" min="1" max="90" value="20" step="1" style="width:100%"></label></div><div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0"><button type="button" id="ovRun">Run OOS Validation + Monte Carlo</button><button type="button" class="secondary" id="ovCsv">Export Validation CSV</button></div><div id="ovSummary" class="muted" aria-live="polite">Ready · requires at least two markets and sufficient aligned daily history.</div><div id="ovWindows" style="overflow:auto;margin-top:12px"></div><p id="ovNote" class="muted" style="margin:12px 0 0">Monte Carlo is a resampling sensitivity analysis, not a forecast. OOS windows are chronological; historical returns may still contain regime bias. Fees beyond entered turnover costs, financing, liquidity and contract sizing are excluded.</p>';
+ anchor.insertAdjacentElement("afterend",p);
+ const $=id=>document.getElementById(id);let result=null;
+ const avg=a=>a.reduce((s,x)=>s+x,0);
+ function getData(){
+  const defs=[["gold_futures","Gold Futures"],["silver","Silver"],["crude_oil","Crude Oil"],["nifty50","NIFTY 50"],["bitcoin","Bitcoin"]],maps={};
+  if(typeof dashboardMarketData==="undefined"||!dashboardMarketData)throw new Error("Bundled historical market data is not loaded.");
+  defs.forEach(([key,name])=>{const raw=dashboardMarketData[key]?.candles;if(!Array.isArray(raw))return;const rows=raw.map(x=>({date:String(x.date||""),close:Number(x.close)})).filter(x=>x.date&&Number.isFinite(x.close)&&x.close>0).sort((a,b)=>a.date.localeCompare(b.date));const m={};for(let i=1;i<rows.length;i++)m[rows[i].date]=rows[i].close/rows[i-1].close-1;if(Object.keys(m).length>=100)maps[name]=m});
+  const names=Object.keys(maps);if(names.length<2)throw new Error("At least two markets with 100+ daily returns are required.");
+  const sets=names.map(n=>new Set(Object.keys(maps[n]))),dates=[...sets[0]].filter(d=>sets.every(s=>s.has(d))).sort();if(dates.length<300)throw new Error("At least 300 aligned sessions are required for training plus three OOS windows.");
+  return {names,dates,R:dates.map(d=>names.map(n=>maps[n][d]))};
+ }
+ function inverseVol(hist,cap){
+  const n=hist[0].length,inv=Array(n).fill(0);
+  for(let j=0;j<n;j++){const a=hist.map(r=>r[j]),m=avg(a),v=Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/Math.max(1,a.length-1));inv[j]=v>1e-10?1/v:0}
+  const w=Array(n).fill(0),free=inv.map((x,i)=>i).filter(i=>inv[i]>0);let left=1;
+  for(let pass=0;pass<n+1&&free.length;pass++){const total=free.reduce((s,i)=>s+inv[i],0);if(total<=0)break;const capped=free.filter(i=>left*inv[i]/total>cap+1e-12);if(!capped.length){free.forEach(i=>w[i]=left*inv[i]/total);left=0;break}capped.forEach(i=>{w[i]=cap;left-=cap});for(let k=free.length-1;k>=0;k--)if(capped.includes(free[k]))free.splice(k,1)}
+  return {w,unallocated:Math.max(0,left)};
+ }
+ function stats(rows){
+  let eq=1,peak=1,dd=0;const rs=rows.map(x=>x.r);for(const r of rs){eq*=1+r;peak=Math.max(peak,eq);dd=Math.min(dd,eq/peak-1)}
+  const m=avg(rs),v=rs.reduce((s,x)=>s+(x-m)**2,0)/Math.max(1,rs.length-1),sorted=[...rs].sort((a,b)=>a-b),tail=Math.max(1,Math.ceil(rs.length*.05));
+  return {from:rows[0].date,to:rows[rows.length-1].date,n:rows.length,ret:(eq-1)*100,dd:dd*100,vol:Math.sqrt(v*252)*100,sharpe:v>0?m/Math.sqrt(v)*Math.sqrt(252):0,var95:-sorted[Math.floor((sorted.length-1)*.05)]*100,es95:-avg(sorted.slice(0,tail))*100,eq};
+ }
+ function run(){
+  try{
+   const d=getData(),look=Math.max(60,Math.min(500,Math.floor(+$("ovLook").value))),freq=Math.max(5,Math.min(126,Math.floor(+$("ovFreq").value))),capPct=+$("ovCap").value,costPct=+$("ovCost").value,paths=Math.max(100,Math.min(5000,Math.floor(+$("ovPaths").value))),ddLimit=+$("ovDD").value;
+   if(!(look>=60&&capPct>=10&&capPct<=100&&capPct*d.names.length>=100&&costPct>=0&&costPct<=1&&ddLimit>=1&&ddLimit<=90))throw new Error("Parameters check karein. Per-market cap itna ho ki full allocation possible ho.");
+   const start=look,remaining=d.dates.length-start,foldSize=Math.floor(remaining/3);if(foldSize<30)throw new Error("Each OOS window needs at least 30 sessions.");
+   const windows=[],all=[];
+   for(let fold=0;fold<3;fold++){
+    const begin=start+fold*foldSize,end=fold===2?d.dates.length:begin+foldSize,rows=[];let w=Array(d.names.length).fill(1/d.names.length),lastRebalance=begin-freq;
+    for(let t=begin;t<end;t++){
+     if(t-lastRebalance>=freq){const next=inverseVol(d.R.slice(Math.max(0,t-look),t),capPct/100).w;const turnover=next.reduce((s,x,i)=>s+Math.abs(x-w[i]),0);w=next;lastRebalance=t;var tradingCost=turnover*costPct/100}
+     else tradingCost=0;
+     const gross=w.reduce((s,x,i)=>s+x*d.R[t][i],0),net=gross-tradingCost;
+     rows.push({date:d.dates[t],r:net});
+    }
+    const st=stats(rows);windows.push({window:fold+1,...st});all.push(...rows);
+   }
+   const overall=stats(all),ret=all.map(x=>x.r),seed=20261208;let state=seed>>>0;const rand=()=>{state=(1664525*state+1013904223)>>>0;return state/4294967296};
+   const terminal=[],maxDDs=[],block=5,horizon=ret.length;
+   for(let pth=0;pth<paths;pth++){let eq=1,peak=1,dd=0,done=0;while(done<horizon){const startIdx=Math.floor(rand()*ret.length);for(let k=0;k<block&&done<horizon;k++,done++){const r=ret[(startIdx+k)%ret.length];eq*=1+r;peak=Math.max(peak,eq);dd=Math.min(dd,eq/peak-1)}}terminal.push(eq);maxDDs.push(dd)}
+   const sorted=[...terminal].sort((a,b)=>a-b),dds=[...maxDDs].sort((a,b)=>a-b),q=x=>sorted[Math.min(sorted.length-1,Math.floor((sorted.length-1)*x))],qdd=x=>dds[Math.min(dds.length-1,Math.floor((dds.length-1)*x))],breach=maxDDs.filter(x=>x<=-ddLimit/100).length/paths*100,positive=terminal.filter(x=>x>1).length/paths*100;
+   const mc={paths,block,horizon,median:(q(.5)-1)*100,p05:(q(.05)-1)*100,p95:(q(.95)-1)*100,ddMedian:qdd(.5)*100,dd95:qdd(.95)*100,breach,positive,terminal};
+   $("ovSummary").innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px">'+[['OOS total return',overall.ret.toFixed(2)+'%'],['OOS max drawdown',overall.dd.toFixed(2)+'%'],['OOS annualized volatility',overall.vol.toFixed(2)+'%'],['OOS Sharpe (daily)',overall.sharpe.toFixed(2)],['MC median return',mc.median.toFixed(2)+'%'],['MC 5th–95th return',mc.p05.toFixed(2)+'% to '+mc.p95.toFixed(2)+'%'],['MC drawdown breach',mc.breach.toFixed(1)+'%'],['Positive MC paths',mc.positive.toFixed(1)+'%']].map(x=>'<div class="card"><small>'+x[0]+'</small><h3 style="font-size:1.05rem">'+x[1]+'</h3></div>').join("")+'</div>';
+   $("ovWindows").innerHTML='<table style="width:100%;border-collapse:collapse;min-width:650px"><thead><tr><th style="text-align:left;padding:8px">OOS window</th><th style="text-align:left;padding:8px">Dates</th><th style="text-align:right;padding:8px">Return</th><th style="text-align:right;padding:8px">Max DD</th><th style="text-align:right;padding:8px">Sharpe</th><th style="text-align:right;padding:8px">Trades days</th></tr></thead><tbody>'+windows.map(x=>'<tr><td style="padding:8px">'+x.window+'</td><td style="padding:8px">'+x.from+' → '+x.to+'</td><td style="padding:8px;text-align:right">'+x.ret.toFixed(2)+'%</td><td style="padding:8px;text-align:right">'+x.dd.toFixed(2)+'%</td><td style="padding:8px;text-align:right">'+x.sharpe.toFixed(2)+'</td><td style="padding:8px;text-align:right">'+x.n+'</td></tr>').join("")+'</tbody></table><p class="muted">Monte Carlo: '+paths+' deterministic 5-session block-bootstrap paths; median max DD '+mc.ddMedian.toFixed(2)+'%, 95th percentile max DD '+mc.dd95.toFixed(2)+'%. Drawdown breach threshold '+ddLimit+'%.</p>';
+   $("ovNote").textContent="Markets: "+d.names.join(", ")+". Aligned data: "+d.dates[0]+" to "+d.dates[d.dates.length-1]+". Training lookback "+look+" sessions; rebalance every "+freq+" sessions; cap "+capPct+"%; cost "+costPct+"% per side. Three chronological OOS windows use only prior data for each allocation update. Monte Carlo resamples 5-session blocks from pooled OOS daily returns; results are sensitivity estimates, not forecasts.";
+   result={names:d.names,windows,overall,mc,look,freq,capPct,costPct,ddLimit,dates:d.dates};
+  }catch(e){$("ovSummary").textContent=e.message||String(e);$("ovWindows").innerHTML="";result=null}
+ }
+ $("ovRun").addEventListener("click",run);
+ $("ovCsv").addEventListener("click",()=>{if(!result)run();if(!result)return;const rows=[["Window","From","To","Sessions","Return pct","Max drawdown pct","Annualized volatility pct","Sharpe","VaR95 pct","ES95 pct"],...result.windows.map(x=>[x.window,x.from,x.to,x.n,x.ret.toFixed(4),x.dd.toFixed(4),x.vol.toFixed(4),x.sharpe.toFixed(4),x.var95.toFixed(4),x.es95.toFixed(4)]),[],["Monte Carlo metric","Value"],["Paths",result.mc.paths],["Block length",result.mc.block],["Median return pct",result.mc.median],["5th percentile return pct",result.mc.p05],["95th percentile return pct",result.mc.p95],["Median max drawdown pct",result.mc.ddMedian],["95th percentile max drawdown pct",result.mc.dd95],["Drawdown breach probability pct",result.mc.breach],["Positive paths pct",result.mc.positive]];const csv=rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="optimizer-walkforward-montecarlo.csv";a.click();URL.revokeObjectURL(url)});
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(initOptimizerValidationLab,2200));else setTimeout(initOptimizerValidationLab,2200);
+})();
