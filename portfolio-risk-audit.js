@@ -308,3 +308,31 @@ function initIntegratedPortfolioStress(){
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(initIntegratedPortfolioStress,1100));else setTimeout(initIntegratedPortfolioStress,1100);
 })();
+(function(){
+function initCustomMarketShockLab(){
+ if(document.getElementById("customMarketShockLab"))return;
+ const anchor=document.getElementById("integratedPortfolioStress");if(!anchor)return;
+ const p=document.createElement("section");p.id="customMarketShockLab";p.className="panel";
+ p.style.cssText="margin:16px 0 24px;padding:20px;border:1px solid var(--border,#334155);border-radius:16px;background:var(--card,rgba(15,23,42,.55))";
+ const markets=[["Gold Futures",-5],["Silver",-8],["Crude Oil",-10],["NIFTY 50",-6],["Bitcoin",-15]];
+ p.innerHTML='<h2 style="margin:0 0 6px">Custom Cross-Market Shock Scenario</h2><p class="muted" style="margin:0 0 14px">Apply simultaneous user-defined price shocks to the capital allocation calculated above. Enter negative values for losses and positive values for gains. Illustrative what-if scenario only.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px">'+markets.map((m,i)=>'<label>'+m[0]+' shock (%)<input id="cmsShock'+i+'" type="number" min="-100" max="100" step="0.5" value="'+m[1]+'" style="width:100%"></label>').join("")+'</div><div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0"><button type="button" id="cmsRun">Calculate Combined Shock</button><button type="button" class="secondary" id="cmsCsv">Export Scenario CSV</button></div><div id="cmsResult" class="muted" aria-live="polite">Run Integrated Portfolio Stress & Capital Allocation first, then apply scenario shocks.</div><p id="cmsNote" class="muted" style="margin:10px 0 0">This simple scenario assumes each market receives its specified shock simultaneously. It does not model intraday path, liquidity, leverage, options convexity or forced liquidation.</p>';
+ anchor.insertAdjacentElement("afterend",p);
+ const $=id=>document.getElementById(id);let result=null;
+ function run(){
+  const body=document.getElementById("ipsRows");if(!body||!body.querySelector("tr")||body.innerText.includes("Run the analysis")){$("cmsResult").textContent="Pehle upar Integrated Portfolio Stress & Capital Allocation ka analysis run karein.";return}
+  const rows=[...body.querySelectorAll("tr")].map(tr=>{const c=tr.querySelectorAll("td");if(c.length<5)return null;return {name:c[0].textContent.trim(),weight:parseFloat(c[2].textContent)/100,capital:Number(c[3].textContent.replace(/[$,]/g,""))}}).filter(Boolean);
+  if(!rows.length){$("cmsResult").textContent="Portfolio allocation table available nahi hai.";return}
+  const shocks=markets.map((m,i)=>({name:m[0],shock:Number($("cmsShock"+i).value)}));
+  if(shocks.some(x=>!Number.isFinite(x.shock)||x.shock< -100||x.shock>100)){$("cmsResult").textContent="Har market shock -100% se +100% ke beech hona chahiye.";return}
+  const active=rows.map(r=>{const x=shocks.find(s=>s.name===r.name||r.name.includes(s.name));return {...r,shock:x?x.shock:0,pnl:r.capital*(x?x.shock:0)/100}});
+  const pnl=active.reduce((s,x)=>s+x.pnl,0),invested=active.reduce((s,x)=>s+x.capital,0),capital=Number(document.getElementById("ipsCapital")?.value)||invested,budget=capital*(Number(document.getElementById("ipsBudget")?.value)||1)/100,loss=Math.max(0,-pnl);
+  const pct=capital>0?pnl/capital*100:0,util=budget>0?loss/budget*100:0;
+  $("cmsResult").innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">'+[['Scenario P&L', (pnl<0?"-$":"$")+Math.abs(pnl).toFixed(2)],['Portfolio return',pct.toFixed(2)+'%'],['Loss vs risk budget',util.toFixed(1)+'%'],['Allocated capital','$'+invested.toFixed(2)]].map(x=>'<div class="card"><small>'+x[0]+'</small><h3>'+x[1]+'</h3></div>').join("")+'</div><div style="overflow:auto;margin-top:10px"><table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left;padding:7px">Market</th><th style="text-align:right;padding:7px">Shock</th><th style="text-align:right;padding:7px">Estimated P&L</th></tr></thead><tbody>'+active.map(x=>'<tr><td style="padding:7px">'+x.name+'</td><td style="padding:7px;text-align:right">'+x.shock.toFixed(1)+'%</td><td style="padding:7px;text-align:right">'+(x.pnl<0?"-$":"$")+Math.abs(x.pnl).toFixed(2)+'</td></tr>').join("")+'</tbody></table></div><p class="muted">'+(loss<=budget?'Within selected risk budget under this scenario.':'WARNING: scenario loss exceeds selected risk budget.')+'</p>';
+  $("cmsNote").textContent="Scenario P&L is the sum of allocated capital × user-entered market shock. Unallocated capital is treated as cash with zero shock. Not a forecast or guaranteed maximum loss.";
+  result={active,pnl,pct,loss,budget,util,capital,invested};
+ }
+ $("cmsRun").addEventListener("click",run);
+ $("cmsCsv").addEventListener("click",()=>{if(!result)run();if(!result)return;const rows=[["Market","Capital allocation USD","Shock pct","Estimated P&L USD"],...result.active.map(x=>[x.name,x.capital.toFixed(2),x.shock.toFixed(2),x.pnl.toFixed(2)]),[],["Scenario P&L USD",result.pnl.toFixed(2)],["Portfolio return pct",result.pct.toFixed(2)],["Risk budget USD",result.budget.toFixed(2)],["Loss as pct of risk budget",result.util.toFixed(2)]];const csv=rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="custom-cross-market-shock.csv";a.click();URL.revokeObjectURL(url)});
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(initCustomMarketShockLab,1400));else setTimeout(initCustomMarketShockLab,1400);
+})();
