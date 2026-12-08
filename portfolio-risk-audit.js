@@ -175,3 +175,45 @@ function initWalkForwardPortfolioLab(){
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(initWalkForwardPortfolioLab,600));else setTimeout(initWalkForwardPortfolioLab,600);
 })();
+
+(function(){
+function initPortfolioRobustnessLab(){
+ if(document.getElementById("portfolioRobustnessLab"))return;
+ const anchor=document.getElementById("walkForwardPortfolioLab");if(!anchor)return;
+ const p=document.createElement("section");p.id="portfolioRobustnessLab";p.className="panel";
+ p.style.cssText="margin:16px 0 24px;padding:20px;border:1px solid var(--border,#334155);border-radius:16px;background:var(--card,rgba(15,23,42,.55))";
+ p.innerHTML='<h2 style="margin:0 0 6px">3-Window Portfolio Robustness Audit</h2><p class="muted" style="margin:0 0 14px">Splits the post-warm-up history into three chronological out-of-sample windows. Each window starts with equal weights, then re-estimates inverse-volatility weights from trailing history only. No parameter search.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px"><div class="card"><label>Training lookback</label><input id="prLook" type="number" min="30" max="500" value="90" style="width:100%"></div><div class="card"><label>Rebalance sessions</label><input id="prFreq" type="number" min="5" max="126" value="21" style="width:100%"></div><div class="card"><label>Cost per side (%)</label><input id="prCost" type="number" min="0" max="2" step="0.01" value="0.05" style="width:100%"></div><div class="card"><label>Market weight cap (%)</label><input id="prCap" type="number" min="20" max="100" value="35" style="width:100%"></div></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button id="prRun" type="button">Run 3-Window Robustness</button><button id="prExport" type="button" class="secondary">Export Window Results CSV</button></div><div id="prResults" style="margin-top:14px"></div><p id="prNote" class="muted" style="margin:10px 0 0">Requires at least 2 markets and 180 aligned daily returns. Uses bundled historical data only.</p>';
+ anchor.insertAdjacentElement("afterend",p);
+ const $=id=>document.getElementById(id),fmt=v=>Number.isFinite(v)?v.toFixed(2):"—";let last=null;
+ function data(){
+  const defs=[["gold_futures","Gold Futures"],["silver","Silver"],["crude_oil","Crude Oil"],["nifty50","NIFTY 50"],["bitcoin","Bitcoin"]],maps={};
+  if(typeof dashboardMarketData==="undefined"||!dashboardMarketData)throw new Error("Bundled historical market data is not loaded.");
+  defs.forEach(([key,name])=>{const raw=dashboardMarketData[key]?.candles;if(!Array.isArray(raw))return;const d=raw.map(x=>({date:String(x.date||""),close:Number(x.close)})).filter(x=>x.date&&Number.isFinite(x.close)&&x.close>0).sort((a,b)=>a.date.localeCompare(b.date));const m={};for(let i=1;i<d.length;i++)m[d[i].date]=d[i].close/d[i-1].close-1;if(Object.keys(m).length>=100)maps[name]=m});
+  const names=Object.keys(maps);if(names.length<2)throw new Error("At least two markets with 100+ daily returns are required.");
+  const sets=names.map(n=>new Set(Object.keys(maps[n]))),dates=[...sets[0]].filter(d=>sets.every(s=>s.has(d))).sort();if(dates.length<180)throw new Error("At least 180 aligned daily returns are required.");
+  return {names,dates,returns:dates.map(d=>names.map(n=>maps[n][d]))};
+ }
+ function alloc(hist,cap){const n=hist[0].length,v=Array(n).fill(0);for(let j=0;j<n;j++){const a=hist.map(r=>r[j]),m=a.reduce((x,y)=>x+y,0)/a.length;v[j]=Math.sqrt(a.reduce((z,x)=>z+(x-m)**2,0)/Math.max(1,a.length-1))}const inv=v.map(x=>x>1e-12?1/x:0),w=Array(n).fill(0);let free=inv.map((x,i)=>i).filter(i=>inv[i]>0),left=1;for(let k=0;k<n+1&&free.length;k++){const total=free.reduce((z,i)=>z+inv[i],0);if(!total)break;const capped=free.filter(i=>left*inv[i]/total>cap);if(!capped.length){free.forEach(i=>w[i]=left*inv[i]/total);break}capped.forEach(i=>{w[i]=cap;left-=cap});free=free.filter(i=>!capped.includes(i))}return w}
+ function summarize(rows){if(!rows.length)return null;let eq=10000,peak=eq,dd=0;const rs=rows.map(x=>x.r);rows.forEach(x=>{eq*=1+x.r;peak=Math.max(peak,eq);dd=Math.min(dd,(eq/peak-1)*100)});const m=rs.reduce((a,b)=>a+b,0)/rs.length,v=rs.reduce((a,b)=>a+(b-m)**2,0)/Math.max(1,rs.length-1),sorted=[...rs].sort((a,b)=>a-b),tail=Math.max(1,Math.ceil(rs.length*.05));return {from:rows[0].date,to:rows[rows.length-1].date,ret:(eq/10000-1)*100,dd,sharpe:v>0?m/Math.sqrt(v)*Math.sqrt(252):0,vol:Math.sqrt(v*252)*100,eq,n:rows.length,var95:-sorted[Math.floor(rs.length*.05)]*100,es95:-sorted.slice(0,tail).reduce((a,b)=>a+b,0)/tail*100}}
+ function run(){
+  try{
+   const d=data(),look=Math.max(30,Math.min(500,Math.floor(Number($("prLook").value)||90))),freq=Math.max(5,Math.min(126,Math.floor(Number($("prFreq").value)||21))),cost=Math.max(0,Number($("prCost").value)||0)/100,cap=Math.max(.2,Math.min(1,(Number($("prCap").value)||35)/100));
+   if(cap*d.names.length<.9999)throw new Error("Weight cap is too low to allocate the full portfolio.");
+   const testStart=look,remaining=d.dates.length-testStart,foldSize=Math.floor(remaining/3);if(foldSize<30)throw new Error("Each test window must contain at least 30 sessions.");
+   const folds=[],all=[];
+   for(let k=0;k<3;k++){
+    const start=testStart+k*foldSize,end=k===2?d.dates.length:start+foldSize,rows=[];let w=Array(d.names.length).fill(1/d.names.length),prev=w.slice(),last=-freq,turn=0;
+    for(let t=start;t<end;t++){let tr=0;if(t-last>=freq){w=alloc(d.returns.slice(t-look,t),cap);tr=w.reduce((z,x,i)=>z+Math.abs(x-prev[i]),0);prev=w.slice();last=t}const gross=w.reduce((z,x,i)=>z+x*d.returns[t][i],0);rows.push({date:d.dates[t],r:gross-tr*cost})}
+    const stats=summarize(rows);folds.push({window:k+1,...stats});all.push(...rows);
+   }
+   const agg=summarize(all);last={markets:d.names,lookback:look,frequency:freq,cost:cost*100,cap:cap*100,folds,aggregate:agg};
+   const rows=folds.map(x=>'<tr><td style="padding:8px">'+x.window+'</td><td style="padding:8px">'+x.from+' → '+x.to+'</td><td style="padding:8px">'+fmt(x.ret)+'%</td><td style="padding:8px">'+fmt(x.dd)+'%</td><td style="padding:8px">'+fmt(x.sharpe)+'</td><td style="padding:8px">'+x.n+'</td></tr>').join("");
+   $("prResults").innerHTML='<p class="muted">Markets: '+d.names.join(", ")+' · Each fold uses '+look+' prior sessions for volatility estimates and '+freq+'-session rebalancing.</p><div style="overflow:auto"><table style="width:100%;border-collapse:collapse;min-width:620px"><thead><tr><th>Window</th><th>OOS dates</th><th>Net return</th><th>Max DD</th><th>Sharpe</th><th>Sessions</th></tr></thead><tbody>'+rows+'</tbody></table></div><div class="grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-top:12px">'+[['Combined OOS return',fmt(agg.ret)+'%'],['Combined max drawdown',fmt(agg.dd)+'%'],['Combined Sharpe',fmt(agg.sharpe)],['Annualized volatility',fmt(agg.vol)+'%'],['Daily VaR 95%',fmt(agg.var95)+'%'],['Daily ES 95%',fmt(agg.es95)+'%']].map(([a,b])=>'<div class="card"><small>'+a+'</small><h3>'+b+'</h3></div>').join("")+'</div>';
+   $("prNote").textContent="Chronological windows; no future data in allocation estimates. Combined result compounds the three OOS windows sequentially. Cost approximation is turnover × cost per side; no taxes, funding, impact, or contract sizing. These windows overlap prior research periods and are not a fresh untouched holdout.";
+  }catch(e){$("prResults").textContent=e.message||String(e)}
+ }
+ $("prRun").addEventListener("click",run);
+ $("prExport").addEventListener("click",()=>{if(!last)run();if(!last)return;const rows=[["window","from","to","net_return_pct","max_drawdown_pct","sharpe","volatility_pct","VaR95_pct","ES95_pct","sessions"],...last.folds.map(x=>[x.window,x.from,x.to,x.ret,x.dd,x.sharpe,x.vol,x.var95,x.es95,x.n])];const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="portfolio-robustness-3-windows.csv";a.click();URL.revokeObjectURL(url)});
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(initPortfolioRobustnessLab,700));else setTimeout(initPortfolioRobustnessLab,700);
+})();
