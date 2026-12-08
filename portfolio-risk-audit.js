@@ -31,3 +31,29 @@ function initPortfolioRiskSimulator(){
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",initPortfolioRiskSimulator);else initPortfolioRiskSimulator();
 })();
+(function(){
+function initRiskStressAudit(){
+ if(document.getElementById("riskStressAudit"))return;
+ const anchor=document.getElementById("portfolioRiskAuditSimulator");if(!anchor)return;
+ const panel=document.createElement("section");panel.id="riskStressAudit";panel.className="panel";
+ panel.style.cssText="margin:16px 0 24px;padding:20px;border:1px solid var(--border,#334155);border-radius:16px;background:var(--card,rgba(15,23,42,.55))";
+ panel.innerHTML='<h2 style="margin:0 0 6px">Stop-Loss Gap & Execution Stress Test</h2><p class="muted" style="margin:0 0 14px">Stress-tests estimated risk if slippage, spread or stop execution increases losses. Hypothetical scenarios only — not a prediction or guaranteed maximum loss.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px"><div class="card"><small>Base combined risk</small><h3 id="rsaBase">$0.00</h3></div><div class="card"><small>1.25× stress</small><h3 id="rsa125">$0.00</h3></div><div class="card"><small>1.5× stress</small><h3 id="rsa150">$0.00</h3></div><div class="card"><small>2× stress</small><h3 id="rsa200">$0.00</h3></div></div><div class="card" style="margin-top:12px"><small>Budget remaining after 1.5× stress</small><h3 id="rsaHeadroom">$0.00</h3><p id="rsaVerdict" class="muted" style="margin:0">Run stress test after entering current and proposed risk above.</p></div><button type="button" id="rsaRun" style="margin-top:12px">Run Stress Test</button>';
+ anchor.insertAdjacentElement("afterend",panel);
+ function n(id){const el=document.getElementById(id),v=el?Number(el.value):0;return Number.isFinite(v)&&v>0?v:0}
+ function money(v){return "$"+v.toFixed(2)}
+ function run(){
+  const base=n("praCurrent")+n("praProposed"),budget=n("praBalance")*n("praBudgetPct")/100;
+  const a=base*1.25,b=base*1.5,c=base*2,head=budget-b;
+  document.getElementById("rsaBase").textContent=money(base);
+  document.getElementById("rsa125").textContent=money(a);
+  document.getElementById("rsa150").textContent=money(b);
+  document.getElementById("rsa200").textContent=money(c);
+  document.getElementById("rsaHeadroom").textContent=money(head);
+  document.getElementById("rsaVerdict").textContent=budget<=0?"Set a valid account balance and risk budget above.":head>=0?"PASS at 1.5× stress: estimated risk remains within budget by "+money(head)+".": "WARNING: 1.5× stress exceeds budget by "+money(Math.abs(head))+". Reduce exposure or increase risk headroom only if your risk policy allows.";
+ }
+ document.getElementById("rsaRun").addEventListener("click",run);
+ ["praCurrent","praProposed","praBalance","praBudgetPct"].forEach(id=>{const el=document.getElementById(id);if(el)el.addEventListener("input",run)});
+ run();
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",initRiskStressAudit);else initRiskStressAudit();
+})();
