@@ -377,6 +377,7 @@ th{color:var(--mint);font-weight:750;background:#101a2b}
  <div id="portfolioRiskResults"></div>
 <div class="card" style="margin-top:18px">
  <h3>News & Economic Event Lab · Event Study + Market Shock Scanner</h3>
+ <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><button id="runAllResearchSuite" type="button">RUN ALL RESEARCH MODULES</button><span id="allResearchStatus" class="muted">Runs all loaded-market research modules in sequence.</span></div>
  <p class="muted">Paste a verified event calendar CSV with columns date,event and optional market,impact. Event study is descriptive, aligns events to the next available trading session, and measures pre/post moves. Shock scanner finds statistically unusual daily moves from bundled OHLC data. No fabricated news feed or live headlines.</p>
  <label for="eventCalendarCsv">Event calendar CSV</label>
  <textarea id="eventCalendarCsv" rows="5" style="width:100%;font-family:monospace" placeholder="date,event,market,impact&#10;2026-11-05,Fed rate decision,all,high&#10;2026-11-12,US CPI,Gold Futures,high"></textarea>
@@ -1464,6 +1465,7 @@ document.getElementById("runMultiMarketBacktest")?.addEventListener("click",runM
 
 document.getElementById("runAIStrategyWalkForward")?.addEventListener("click",runAIStrategyWalkForward);
 document.getElementById("runPortfolioRiskAudit")?.addEventListener("click",runPortfolioRiskAudit);
+document.getElementById("runAllResearchSuite")?.addEventListener("click",runAllResearchSuite);
 document.getElementById("runEventStudy")?.addEventListener("click",runEventStudy);
 document.getElementById("runMarketShockScan")?.addEventListener("click",runMarketShockScan);
 document.getElementById("exportEventLab")?.addEventListener("click",exportEventLab);
@@ -1648,6 +1650,24 @@ function exportEventLab(){
  for(const r of ev)rows.push(["event",r.market,r.date,r.event,r.eventDay,r.post1,r.post3,r.post5,"",""]);
  for(const r of sh)rows.push(["shock",r.market,r.date,r.ticker,"","","",r.forward5,r.daily,r.z]);
  if(rows.length===1)return;const csv=rows.map(a=>a.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\n"),blob=new Blob([csv],{type:"text/csv"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="news-economic-event-lab.csv";a.click();URL.revokeObjectURL(url);
+}
+
+
+function runAllResearchSuite(){
+ const status=document.getElementById("allResearchStatus");
+ const tasks=[
+  ["Multi-market fixed-rule backtest",()=>runMultiMarketBacktest()],
+  ["Cross-market regime diagnostics",()=>runCrossMarketRegime()],
+  ["AI strategy walk-forward",()=>runAIStrategyWalkForward()],
+  ["Portfolio risk audit",()=>runPortfolioRiskAudit()],
+  ["Market shock scanner",()=>runMarketShockScan()]
+ ];
+ const done=[];
+ try{
+  for(const [name,fn] of tasks){fn();done.push(name);}
+  if(document.getElementById("eventCalendarCsv")?.value.trim()){runEventStudy();done.push("User-supplied event study");}
+  status.textContent="Completed "+done.length+" modules: "+done.join(" · ")+". Review each result panel and export its CSV.";
+ }catch(err){status.textContent="Stopped after "+done.length+" modules. Error: "+String(err?.message||err);}
 }
 
 function runCrossMarketRegime(){
