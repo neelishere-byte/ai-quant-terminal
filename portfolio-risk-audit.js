@@ -541,3 +541,30 @@ function initEventControlStudy(){
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(initEventControlStudy,2800));else setTimeout(initEventControlStudy,2800);
 })();
+(function(){
+function enhanceEventImport(){
+ const box=document.getElementById("eventImpactResearch");if(!box||document.getElementById("eirFile"))return;
+ const area=document.getElementById("eirEvents");if(!area)return;
+ const wrap=document.createElement("div");wrap.style.cssText="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0";
+ wrap.innerHTML='<label style="display:inline-flex;gap:8px;align-items:center">Import events CSV <input id="eirFile" type="file" accept=".csv,text/csv"></label><button type="button" class="secondary" id="eirTemplate">Download CSV Template</button><span id="eirImportStatus" class="muted" aria-live="polite"></span>';
+ area.insertAdjacentElement("afterend",wrap);
+ document.getElementById("eirFile").addEventListener("change",e=>{
+  const file=e.target.files&&e.target.files[0];if(!file)return;
+  const reader=new FileReader();reader.onload=()=>{
+   try{
+    const lines=String(reader.result||"").replace(/^\uFEFF/,"").split(/\r?\n/).filter(x=>x.trim());
+    const parsed=lines.slice(1).map(line=>{const cols=[];let cur="",quoted=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'&&line[i+1]==='"'&&quoted){cur+='"';i++}else if(ch==='"')quoted=!quoted;else if(ch===","&&!quoted){cols.push(cur.trim());cur=""}else cur+=ch}cols.push(cur.trim());return cols}).filter(c=>/^\d{4}-\d{2}-\d{2}$/.test((c[0]||"").trim()));
+    if(!parsed.length)throw new Error("CSV mein valid YYYY-MM-DD event dates nahi mile.");
+    const normalized=parsed.map(c=>[(c[0]||"").trim(),(c[1]||"Unclassified").trim(),c.slice(2).join(",").trim()||"Event"].join(","));
+    const existing=area.value.trim();area.value=(existing?existing+"\n":"")+normalized.join("\n");
+    document.getElementById("eirImportStatus").textContent=parsed.length+" event rows imported. Analyze button dabakar study run karein.";
+   }catch(err){document.getElementById("eirImportStatus").textContent=err.message||String(err)}
+  };reader.onerror=()=>document.getElementById("eirImportStatus").textContent="CSV file read nahi ho payi.";reader.readAsText(file);
+ });
+ document.getElementById("eirTemplate").addEventListener("click",()=>{
+  const csv="date,category,event_name\r\n2024-09-18,Central Bank,Fed rate decision\r\n2025-02-07,Inflation,US CPI release\r\n";
+  const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="event-calendar-template.csv";a.click();URL.revokeObjectURL(url);
+ });
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(enhanceEventImport,3100));else setTimeout(enhanceEventImport,3100);
+})();
