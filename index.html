@@ -372,6 +372,48 @@ footer{border-top:1px solid var(--aqt-line);background:rgba(11,18,33,.8)}
 @media(max-width:360px){.grid,#overviewKpis{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
 
+
+/* Paper Trading: actual data-rendering components, not code snippets */
+#paperStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px}
+#paperStats .paper-metric{min-width:0;padding:16px;border-radius:15px;border:1px solid rgba(121,157,221,.23);background:linear-gradient(145deg,rgba(20,42,68,.96),rgba(12,23,42,.98));box-shadow:0 10px 24px rgba(0,0,0,.16)}
+#paperStats .paper-metric span{display:block;color:#9db4d6;font-size:9px;font-weight:900;letter-spacing:.12em}
+#paperStats .paper-metric strong{display:block;margin:9px 0 5px;color:#f1f6ff;font-size:clamp(19px,2vw,25px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#paperStats .paper-metric small{display:block;color:#8ea5c6;font-size:10px;line-height:1.5}
+#paperStats .paper-metric-cyan{border-top:3px solid #48dce5;background:linear-gradient(145deg,rgba(17,55,68,.95),rgba(12,23,42,.98))}
+#paperStats .paper-metric-blue{border-top:3px solid #7398ff;background:linear-gradient(145deg,rgba(24,43,78,.95),rgba(12,23,42,.98))}
+#paperStats .paper-metric-violet{border-top:3px solid #b28aff;background:linear-gradient(145deg,rgba(48,34,76,.95),rgba(15,22,42,.98))}
+#paperStats .paper-metric-green{border-top:3px solid #62e3b5;background:linear-gradient(145deg,rgba(18,57,54,.95),rgba(12,23,42,.98))}
+#paperStats .paper-metric-pink{border-top:3px solid #f28acb;background:linear-gradient(145deg,rgba(58,34,62,.95),rgba(12,23,42,.98))}
+#paperStats .paper-metric-amber{border-top:3px solid #ffc36f;background:linear-gradient(145deg,rgba(63,49,32,.95),rgba(12,23,42,.98))}
+#paperStats .paper-metric-red{border-top:3px solid #ff777f;background:linear-gradient(145deg,rgba(65,35,48,.95),rgba(12,23,42,.98))}
+.paper-position-grid,.paper-history-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:13px}
+.paper-position-card,.paper-history-card{padding:16px;border:1px solid rgba(121,157,221,.23);border-radius:15px;background:linear-gradient(145deg,rgba(20,38,65,.97),rgba(11,21,39,.99));box-shadow:0 10px 24px rgba(0,0,0,.14);min-width:0}
+.paper-position-card.paper-buy{border-left:3px solid #62e3b5}
+.paper-position-card.paper-sell{border-left:3px solid #f28acb}
+.paper-position-head,.paper-position-foot,.paper-history-main{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.paper-side-pill{display:inline-flex;align-items:center;padding:5px 10px;border-radius:99px;font-size:10px;font-weight:900;letter-spacing:.08em;background:rgba(90,224,177,.12);border:1px solid rgba(90,224,177,.3);color:#8af0c8}
+.paper-side-pill.paper-sell-pill{background:rgba(242,138,203,.12);border-color:rgba(242,138,203,.3);color:#ffb6df}
+.paper-position-id{font-size:9px;color:#8298b8;font-weight:850;letter-spacing:.12em}
+.paper-position-price{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:16px 0}
+.paper-position-price>div{padding:10px;border-radius:10px;background:rgba(107,144,205,.08);min-width:0}
+.paper-position-price small,.paper-history-details small{display:block;font-size:8px;color:#91a8c9;font-weight:850;letter-spacing:.1em;margin-bottom:5px}
+.paper-position-price strong{font-size:14px;color:#eaf2ff;overflow-wrap:anywhere}
+.paper-positive{color:#72e6b8!important}.paper-negative{color:#ff929c!important}
+.paper-position-edit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.paper-position-edit label{font-size:9px;font-weight:850;letter-spacing:.08em;color:#a9bfdf}
+.paper-position-edit input{display:block;width:100%;margin:7px 0 0;padding:9px;font-size:12px}
+.paper-position-foot{padding-top:12px;border-top:1px solid rgba(130,160,215,.13);font-size:10px;color:#9db1ce}
+.paper-position-foot b{color:#eaf2ff}
+.paper-position-foot button{padding:8px 10px;font-size:9px;margin:3px 2px}
+.paper-position-foot .paper-close-btn{background:linear-gradient(120deg,#a94b69,#d16b78);color:#fff}
+.paper-history-card{padding:13px 15px}
+.paper-history-main{padding-bottom:11px;border-bottom:1px solid rgba(130,160,215,.13)}
+.paper-history-main>b{font-size:16px;font-variant-numeric:tabular-nums}
+.paper-history-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:10px;padding-top:12px;color:#e4edff;font-size:11px;overflow-wrap:anywhere}
+.paper-empty-state{display:grid;justify-items:center;gap:7px;text-align:center;padding:30px 16px;border:1px dashed rgba(125,158,220,.28);border-radius:14px;background:rgba(37,58,91,.12);color:#a8bddb}
+.paper-empty-state>span{font-size:27px;color:#76cddc}.paper-empty-state b{color:#e5efff;font-size:13px}.paper-empty-state small{font-size:10px}
+@media(max-width:560px){#paperStats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#paperStats .paper-metric{padding:12px}.paper-position-grid,.paper-history-list{grid-template-columns:1fr}.paper-position-price{gap:5px}.paper-position-price>div{padding:8px}.paper-position-price strong{font-size:12px}.paper-position-foot>div{width:100%}.paper-position-foot button{flex:1}}
+
 </style>
 </head>
 <body>
@@ -1242,30 +1284,35 @@ function pUnrealized(){const px=paperPrice();return paper.positions.reduce((a,p)
 function pEquity(){return paper.balance+pUnrealized();}
 function todayLoss(){const d=pdate();return paper.history.filter(t=>t.date===d).reduce((a,t)=>a+t.pnl,0);}
 function pRender(){
- const px=paperPrice(),eq=pEquity(),openRisk=paperOpenRisk(),realizedToday=todayLoss();paper.peak=Math.max(paper.peak||paper.initial,eq);savePaper();
+ const px=paperPrice(),eq=pEquity(),openRisk=paperOpenRisk(),realizedToday=todayLoss();
+ paper.peak=Math.max(paper.peak||paper.initial,eq);savePaper();
  const dd=paper.peak>0?(paper.peak-eq)/paper.peak*100:0;
  const riskLimit=paper.balance*pnum("paperCombinedRisk")/100;
  const riskRatio=riskLimit>0?openRisk.total/riskLimit:0;
- document.getElementById("paperStats").innerHTML=[
- '<div class="card"><b>Reference Price (last historical close)</b><h3>'+(px===null?'Not loaded':'$'+money(px))+'</h3></div>',
- '<div class="card"><b>Virtual Balance</b><h3>$'+money(paper.balance)+'</h3></div>',
- '<div class="card"><b>Equity</b><h3>$'+money(eq)+'</h3></div>',
- '<div class="card"><b>Unrealized P&amp;L</b><h3>$'+money(pUnrealized())+'</h3></div>',
- '<div class="card"><b>Open Positions</b><h3>'+paper.positions.length+'</h3></div>',
- '<div class="card"><b>Drawdown</b><h3>'+dd.toFixed(2)+'%</h3></div>',
- '<div class="card"><b>Combined Open Risk (estimated)</b><h3>$'+money(openRisk.total)+'</h3><small>'+(openRisk.unprotected.length?'UNPROTECTED: '+openRisk.unprotected.length:'SL coverage checked')+'</small></div>',
- '<div class="card"><b>Combined Risk Budget</b><h3>$'+money(riskLimit)+'</h3><small>Used '+(riskLimit>0?(riskRatio*100).toFixed(1):'—')+'% · Remaining $'+money(Math.max(0,riskLimit-openRisk.total))+'</small></div>',
- '<div class="card"><b>Today Realized P&amp;L</b><h3>$'+money(realizedToday)+'</h3></div>'
- ].join("");
+ const stats=[
+  ["REFERENCE PRICE",px===null?"Not loaded":"$"+money(px),"Last historical close","cyan"],
+  ["VIRTUAL BALANCE","$"+money(paper.balance),"Demo funds only","blue"],
+  ["ACCOUNT EQUITY","$"+money(eq),"Balance + unrealized P&L","violet"],
+  ["UNREALIZED P&L","$"+money(pUnrealized()),"Open position estimate","green"],
+  ["OPEN POSITIONS",String(paper.positions.length),"Currently active","pink"],
+  ["MAX DRAWDOWN",dd.toFixed(2)+"%","Peak-to-current equity","amber"],
+  ["COMBINED OPEN RISK","$"+money(openRisk.total),openRisk.unprotected.length?"UNPROTECTED: "+openRisk.unprotected.length+" item(s)":"Stop-loss coverage checked","red"],
+  ["RISK BUDGET","$"+money(riskLimit),"Used "+(riskLimit>0?(riskRatio*100).toFixed(1):"—")+"% · Remaining $"+money(Math.max(0,riskLimit-openRisk.total)),"cyan"],
+  ["TODAY REALIZED P&L","$"+money(realizedToday),"Closed trades today","green"]
+ ];
+ document.getElementById("paperStats").innerHTML=stats.map(x=>'<article class="paper-metric paper-metric-'+x[3]+'"><span>'+x[0]+'</span><strong>'+x[1]+'</strong><small>'+x[2]+'</small></article>').join("");
  const paperRiskBadge=document.getElementById("paperStatus");
  if(paperRiskBadge&&(openRisk.unprotected.length||riskRatio>=.8)){
   const status=openRisk.unprotected.length?"UNPROTECTED EXPOSURE":riskRatio>=1?"COMBINED LIMIT REACHED":"NEAR COMBINED LIMIT";
   paperRiskBadge.textContent=(paperRiskBadge.textContent||"").replace(/ · RISK STATUS:.*$/,"")+" · RISK STATUS: "+status;
  }
- document.getElementById("paperOpen").innerHTML=paper.positions.length?'<table style="width:100%;border-collapse:collapse"><tr><th>Side</th><th>Qty</th><th>Entry</th><th>SL (edit)</th><th>TP (edit)</th><th>Mark</th><th>Unrealized</th><th>Action</th></tr>'+paper.positions.map(p=>'<tr><td>'+p.side+'</td><td>'+p.qty+'</td><td>'+money(p.entry)+'</td><td><input id="psl_'+p.id+'" type="number" step="0.01" value="'+(p.sl??"")+'" style="width:90px"></td><td><input id="ptp_'+p.id+'" type="number" step="0.01" value="'+(p.tp??"")+'" style="width:90px"></td><td>'+money(px||p.entry)+'</td><td>'+money((p.side==="BUY"?1:-1)*((px||p.entry)-p.entry)*p.qty)+'</td><td><button type="button" onclick="paperSaveStops(\''+p.id+'\')">Save SL/TP</button> <button type="button" onclick="paperClose(\''+p.id+'\')">Close</button></td></tr>').join("")+'</table>':'<p class="muted">No open positions.</p>';
+ document.getElementById("paperOpen").innerHTML=paper.positions.length?'<div class="paper-position-grid">'+paper.positions.map(p=>{
+  const mark=px||p.entry,unrealized=(p.side==="BUY"?1:-1)*(mark-p.entry)*p.qty;
+  return '<article class="paper-position-card '+(p.side==="BUY"?"paper-buy":"paper-sell")+'"><div class="paper-position-head"><span class="paper-side-pill">'+p.side+'</span><span class="paper-position-id">OPEN POSITION</span></div><div class="paper-position-price"><div><small>ENTRY PRICE</small><strong>'+money(p.entry)+'</strong></div><div><small>MARK PRICE</small><strong>'+money(mark)+'</strong></div><div><small>UNREALIZED P&L</small><strong class="'+(unrealized>=0?"paper-positive":"paper-negative")+'">'+(unrealized>=0?"+":"")+money(unrealized)+'</strong></div></div><div class="paper-position-edit"><label>STOP LOSS<input id="psl_'+p.id+'" type="number" step="0.01" value="'+(p.sl??"")+'" placeholder="Set stop loss"></label><label>TAKE PROFIT<input id="ptp_'+p.id+'" type="number" step="0.01" value="'+(p.tp??"")+'" placeholder="Set take profit"></label></div><div class="paper-position-foot"><span>Quantity <b>'+p.qty+'</b></span><span>Opened '+p.date+'</span><div><button type="button" onclick="paperSaveStops(\''+p.id+'\')">Save SL / TP</button> <button type="button" class="paper-close-btn" onclick="paperClose(\''+p.id+'\')">Close Position</button></div></div></article>';
+ }).join("")+'</div>':'<div class="paper-empty-state"><span>◎</span><b>No open positions</b><small>Your simulated positions will appear here after a demo order is placed.</small></div>';
  updateTerminalOverview();
  updatePerformanceCenter();
- document.getElementById("paperHistory").innerHTML=paper.history.length?'<table style="width:100%;border-collapse:collapse"><tr><th>Date</th><th>Side</th><th>Qty</th><th>Entry</th><th>Exit</th><th>Net P&amp;L</th><th>Reason</th></tr>'+paper.history.slice(-30).reverse().map(t=>'<tr><td>'+t.date+'</td><td>'+t.side+'</td><td>'+t.qty+'</td><td>'+money(t.entry)+'</td><td>'+money(t.exit)+'</td><td>'+money(t.pnl)+'</td><td>'+t.reason+'</td></tr>').join('')+'</table>':'<p class="muted">No closed trades yet.</p>';
+ document.getElementById("paperHistory").innerHTML=paper.history.length?'<div class="paper-history-list">'+paper.history.slice(-30).reverse().map(t=>'<article class="paper-history-card"><div class="paper-history-main"><span class="paper-side-pill '+(t.side==="BUY"?"paper-buy-pill":"paper-sell-pill")+'">'+t.side+'</span><b class="'+(t.pnl>=0?"paper-positive":"paper-negative")+'">'+(t.pnl>=0?"+":"")+money(t.pnl)+'</b></div><div class="paper-history-details"><span><small>DATE</small>'+t.date+'</span><span><small>QTY</small>'+t.qty+'</span><span><small>ENTRY</small>'+money(t.entry)+'</span><span><small>EXIT</small>'+money(t.exit)+'</span><span><small>EXIT REASON</small>'+String(t.reason||"—").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))+'</span></div></article>').join("")+'</div>':'<div class="paper-empty-state"><span>↗</span><b>No closed trades yet</b><small>Completed demo trades and their net P&L will be listed here.</small></div>';
 }
 function pBlocked(){
  const d=pnum("paperDaily"),m=pnum("paperDD"),eq=pEquity(),dd=paper.peak>0?(paper.peak-eq)/paper.peak*100:0;
