@@ -120,6 +120,19 @@ jobs:
               print(f"DATA QUALITY PASS {name}: {len(candles)} candles | {candles[0]['date']} -> {candles[-1]['date']}")
           print(f"Validated {len(markets)} market dataset(s), {total} candle(s); timestamp {updated}")
           PY
+      - name: Run multi-market out-of-sample backtest
+        run: |
+          python -m py_compile backtest-engine/multi_market_backtest.py
+          python backtest-engine/multi_market_backtest.py --capital 10000 --risk-pct 0.25 --fee-bps 5 --slippage-bps 5
+
+      - name: Upload multi-market research report
+        uses: actions/upload-artifact@v4
+        with:
+          name: multi-market-backtest-report
+          path: reports/multi-market-backtest.json
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Validate dashboard workspace navigation and feature preservation
         run: |
           python - <<'PY'
