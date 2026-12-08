@@ -80,8 +80,14 @@ jobs:
                           continue
                       rows.append({"date": date.strftime("%Y-%m-%d"), "open": o, "high": h, "low": l, "close": c})
                   rows.sort(key=lambda item: item["date"])
-                  if not rows:
-                      raise RuntimeError("no valid OHLC candles")
+                  if len(rows) < 100:
+                      raise RuntimeError(f"only {len(rows)} valid candles; refusing an incomplete dataset")
+                  previous = markets.get(key, {}).get("candles", [])
+                  if previous and len(rows) < len(previous) * 0.8:
+                      raise RuntimeError(
+                          f"new dataset has {len(rows)} candles versus {len(previous)} previously; "
+                          "keeping the larger last-known-good dataset"
+                      )
                   markets[key] = {"ticker": ticker, "candles": rows}
                   print(f"UPDATED {ticker} -> {key}: {len(rows)} candles, {rows[0]['date']} to {rows[-1]['date']}")
               except Exception as exc:
@@ -98,6 +104,12 @@ jobs:
           path.parent.mkdir(parents=True, exist_ok=True)
           path.write_text(json.dumps(output, separators=(",", ":")), encoding="utf-8")
           print(f"Refresh complete: {len(markets)} market datasets retained; {len(failures)} download failure(s).")
+          for key, dataset in sorted(markets.items()):
+              candles = dataset.get("candles", [])
+              if candles:
+                  print(f"DATASET {key}: {len(candles)} candles | {candles[0]['date']} -> {candles[-1]['date']}")
+          if failures:
+              print("WARNINGS: some symbols failed; their previous datasets were preserved where available.")
           PY
       - name: Commit refreshed data
         run: |
