@@ -300,6 +300,8 @@ th{color:var(--mint);font-weight:750;background:#101a2b}
   <div id="adaptiveBreakoutV1Results"></div>
   <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button id="runAdaptiveMonteCarloV1" type="button">Run Deterministic Monte Carlo (500 paths)</button></div>
   <div id="adaptiveMonteCarloV1Results"></div>
+  <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button id="runAdaptiveWalkForwardV1" type="button">Run 3-Window Walk-Forward Test</button></div>
+  <div id="adaptiveWalkForwardV1Results"></div>
 
   <div id="btStatus" class="status">Waiting for a CSV file.</div>
   <div id="btResults" class="grid"></div>
@@ -1336,12 +1338,12 @@ document.getElementById("exportRegimeResearch")?.addEventListener("click",()=>{
 });
 
 
-function runAdaptiveBreakoutV1(){
+function runAdaptiveBreakoutV1(options={}){
  const out=document.getElementById("adaptiveBreakoutV1Results"),d=candleData;
  if(!Array.isArray(d)||d.length<500){out.innerHTML='<p class="muted">V1 ko kam se kam 500 historical candles chahiye. Gold historical dataset load karo.</p>';return;}
- const cap0=Number(document.getElementById("btCapital")?.value||10000),riskPct=0.0025,cost=0.0005;
+ const cap0=Number(options.capital??document.getElementById("btCapital")?.value??10000),riskPct=0.0025,cost=0.0005;
  if(!(cap0>0)){out.textContent="Starting capital invalid.";return;}
- const n=d.length,cl=d.map(x=>x.close),ema=(period)=>{const a=new Array(n),k=2/(period+1);let e=cl[0];for(let i=0;i<n;i++){e=i===0?cl[i]:cl[i]*k+e*(1-k);a[i]=e;}return a;};
+ const n=d.length,startIndex=Math.max(201,Number(options.startIndex??201)),endIndex=Math.min(n-1,Number(options.endIndex??n-1)),cl=d.map(x=>x.close),ema=(period)=>{const a=new Array(n),k=2/(period+1);let e=cl[0];for(let i=0;i<n;i++){e=i===0?cl[i]:cl[i]*k+e*(1-k);a[i]=e;}return a;};
  const e50=ema(50),e200=ema(200),atr=new Array(n).fill(NaN),adx=new Array(n).fill(NaN),tr=new Array(n).fill(0),pdm=new Array(n).fill(0),mdm=new Array(n).fill(0);
  for(let i=1;i<n;i++){const up=d[i].high-d[i-1].high,dn=d[i-1].low-d[i].low;pdm[i]=up>dn&&up>0?up:0;mdm[i]=dn>up&&dn>0?dn:0;tr[i]=Math.max(d[i].high-d[i].low,Math.abs(d[i].high-cl[i-1]),Math.abs(d[i].low-cl[i-1]));}
  const dx=new Array(n).fill(NaN),smTR=new Array(n).fill(NaN),smPlus=new Array(n).fill(NaN),smMinus=new Array(n).fill(NaN);
@@ -1353,7 +1355,7 @@ function runAdaptiveBreakoutV1(){
  for(let i=28;i<n;i++)adx[i]=(adx[i-1]*13+dx[i])/14;
  let equity=cap0,peak=cap0,maxDD=0,pos=null,trades=[],equityCurve=[],cooldown=0,lossStreak=0,blockedDaily=0,signals=0,partialCount=0,dayStartEquity=cap0,dayRealized=0,lastDate="";
  const closePosition=(price,qty,reason,date)=>{const gross=(price-pos.entry)*qty,exitFee=cost*qty*price,pnl=gross-exitFee;equity+=pnl;dayRealized+=pnl;pos.remaining-=qty;pos.realized+=pnl;if(pos.remaining<1e-10){trades.push({entryDate:pos.date,exitDate:date,entry:pos.entry,exit:price,qty:pos.qty,pnl:pos.realized,rMultiple:pos.riskBudget>0?pos.realized/pos.riskBudget:0,reason:reason,partial:pos.partial?"yes":"no"});if(pos.realized<0)lossStreak++;else lossStreak=0;if(lossStreak>=3){cooldown=5;lossStreak=0;}pos=null;}return pnl;};
- for(let i=201;i<n;i++){
+ for(let i=startIndex;i<=endIndex;i++){
   const bar=d[i],prev=d[i-1],a=atr[i-1];
   if(bar.date!==lastDate){lastDate=bar.date;dayStartEquity=equity;dayRealized=0;}
   if(pos){
@@ -1372,7 +1374,7 @@ function runAdaptiveBreakoutV1(){
   const mark=pos?equity+(bar.low-pos.entry)*pos.remaining-cost*pos.remaining*bar.low:equity;
   peak=Math.max(peak,mark);maxDD=Math.min(maxDD,(mark/peak-1)*100);equityCurve.push({date:bar.date,equity:mark});
   if(cooldown>0)cooldown--;
-  if(!pos&&i<n-1&&cooldown===0){
+  if(!pos&&i<endIndex&&cooldown===0){
    if(dayRealized<=-dayStartEquity*0.01){blockedDaily++;continue;}
    const look=40;let top=-Infinity;for(let j=i-look-1;j<=i-2;j++)top=Math.max(top,d[j].high);
    const rangeExpansion=Number.isFinite(a)&&a>0&&tr[i-1]>=1.1*a;
@@ -1384,17 +1386,27 @@ function runAdaptiveBreakoutV1(){
    }
   }
  }
- if(pos){const b=d[n-1];closePosition(b.close,pos.remaining,"End of data",b.date);}
+ if(pos){const b=d[endIndex];closePosition(b.close,pos.remaining,"End of data",b.date);}
  const wins=trades.filter(t=>t.pnl>0),losses=trades.filter(t=>t.pnl<0),grossWin=wins.reduce((a,t)=>a+t.pnl,0),grossLoss=Math.abs(losses.reduce((a,t)=>a+t.pnl,0)),pf=grossLoss?grossWin/grossLoss:Infinity,ret=(equity/cap0-1)*100;
- const bh=(d[n-1].close/d[201].close-1)*100,fmt=x=>Number.isFinite(x)?x.toFixed(2):"∞";
- window.latestAdaptiveBreakoutV1={symbol:document.getElementById("autoSymbol")?.value||"Loaded dataset",start:d[201].date,end:d[n-1].date,capital:cap0,final:equity,returnPct:ret,trades,signals,winRate:trades.length?wins.length/trades.length*100:0,pf,maxDD,buyHold:bh,blockedDaily,partialCount,equityCurve};
+ const bh=(d[endIndex].close/d[startIndex].close-1)*100,fmt=x=>Number.isFinite(x)?x.toFixed(2):"∞";
+ const summary={symbol:document.getElementById("autoSymbol")?.value||"Loaded dataset",start:d[startIndex].date,end:d[endIndex].date,capital:cap0,final:equity,returnPct:ret,trades,signals,winRate:trades.length?wins.length/trades.length*100:0,pf,maxDD,buyHold:bh,blockedDaily,partialCount,equityCurve};\n if(options.quiet)return summary;\n window.latestAdaptiveBreakoutV1=summary;
  const cards=[["Final equity","$"+fmt(equity)],["Net return",fmt(ret)+"%"],["Closed trades",trades.length],["Win rate",fmt(trades.length?wins.length/trades.length*100:0)+"%"],["Profit factor",fmt(pf)],["Mark-to-market max DD",fmt(maxDD)+"%"],["Buy & hold",fmt(bh)+"%"],["Entry signals",signals]];
- out.innerHTML='<p><b>V1 completed · '+d[201].date+' → '+d[n-1].date+'</b></p><p class="muted">Fixed parameters; no optimization on this test. Risk 0.25%, costs 0.05% per side. Volume field absent: range-expansion proxy used. Long-only, generic units; not broker contract sizing.</p><div class="grid">'+cards.map(x=>'<div class="card"><small>'+x[0]+'</small><div class="price">'+x[1]+'</div></div>').join("")+'</div><p class="muted">Daily loss-lock blocks: '+blockedDaily+' | 2R partial exits: '+partialCount+' | Cooldown: 5 bars after 3 consecutive losing trades. Historical OHLC cannot reveal intrabar path; conservative stop-first assumption used. Fees are simplified notional costs. '+(trades.length<30?'CAUTION: Fewer than 30 trades; evidence is weak.':'Results still require independent walk-forward and Monte Carlo validation.')+'</p><h4>Latest trades</h4><div style="overflow:auto"><table style="width:100%;border-collapse:collapse;text-align:left"><tr><th>Entry</th><th>Exit</th><th>Entry px</th><th>Exit px</th><th>Qty</th><th>P&amp;L</th><th>Reason</th></tr>'+trades.slice(-15).reverse().map(t=>'<tr><td>'+t.entryDate+'</td><td>'+t.exitDate+'</td><td>'+fmt(t.entry)+'</td><td>'+fmt(t.exit)+'</td><td>'+fmt(t.qty)+'</td><td>'+fmt(t.pnl)+'</td><td>'+t.reason+'</td></tr>').join("")+'</table></div>';
+ out.innerHTML='<p><b>V1 completed · '+d[startIndex].date+' → '+d[endIndex].date+'</b></p><p class="muted">Fixed parameters; no optimization on this test. Risk 0.25%, costs 0.05% per side. Volume field absent: range-expansion proxy used. Long-only, generic units; not broker contract sizing.</p><div class="grid">'+cards.map(x=>'<div class="card"><small>'+x[0]+'</small><div class="price">'+x[1]+'</div></div>').join("")+'</div><p class="muted">Daily loss-lock blocks: '+blockedDaily+' | 2R partial exits: '+partialCount+' | Cooldown: 5 bars after 3 consecutive losing trades. Historical OHLC cannot reveal intrabar path; conservative stop-first assumption used. Fees are simplified notional costs. '+(trades.length<30?'CAUTION: Fewer than 30 trades; evidence is weak.':'Results still require independent walk-forward and Monte Carlo validation.')+'</p><h4>Latest trades</h4><div style="overflow:auto"><table style="width:100%;border-collapse:collapse;text-align:left"><tr><th>Entry</th><th>Exit</th><th>Entry px</th><th>Exit px</th><th>Qty</th><th>P&amp;L</th><th>Reason</th></tr>'+trades.slice(-15).reverse().map(t=>'<tr><td>'+t.entryDate+'</td><td>'+t.exitDate+'</td><td>'+fmt(t.entry)+'</td><td>'+fmt(t.exit)+'</td><td>'+fmt(t.qty)+'</td><td>'+fmt(t.pnl)+'</td><td>'+t.reason+'</td></tr>').join("")+'</table></div>';
  document.getElementById("btStatus").textContent="Regime-Adaptive Breakout V1 complete: "+trades.length+" closed trades; "+fmt(ret)+"% net return after simplified costs.";
- const rec={strategy:"Regime-Adaptive Breakout V1",returnPct:ret,trades:trades.length,winRate:trades.length?wins.length/trades.length*100:0,pf,maxDD,candles:n,period:d[201].date+" to "+d[n-1].date,updatedAt:new Date().toISOString(),symbol:window.latestAdaptiveBreakoutV1.symbol};
- backtestRunHistory.unshift(rec);backtestRunHistory=backtestRunHistory.slice(0,25);try{localStorage.setItem("aqt_backtest_history",JSON.stringify(backtestRunHistory));}catch(e){}if(typeof renderBacktestHistory==="function")renderBacktestHistory();
+ const rec={strategy:"Regime-Adaptive Breakout V1",returnPct:ret,trades:trades.length,winRate:trades.length?wins.length/trades.length*100:0,pf,maxDD,candles:endIndex-startIndex+1,period:d[startIndex].date+" to "+d[endIndex].date,updatedAt:new Date().toISOString(),symbol:window.latestAdaptiveBreakoutV1.symbol};
+ backtestRunHistory.unshift(rec);backtestRunHistory=backtestRunHistory.slice(0,25);try{localStorage.setItem("aqt_backtest_history",JSON.stringify(backtestRunHistory));}catch(e){}if(typeof renderBacktestHistory==="function")renderBacktestHistory();\n return summary;\n}\ndocument.getElementById("runAdaptiveBreakoutV1")?.addEventListener("click",runAdaptiveBreakoutV1);
+
+
+function runAdaptiveWalkForwardV1(){
+ const out=document.getElementById("adaptiveWalkForwardV1Results"),d=candleData;
+ if(!Array.isArray(d)||d.length<700){out.innerHTML='<p class="muted">Walk-forward ke liye kam se kam 700 candles chahiye.</p>';return;}
+ const split=Math.floor(d.length*.7),span=d.length-split,cap=Number(document.getElementById("btCapital")?.value||10000),rows=[];
+ for(let k=0;k<3;k++){const start=split+Math.floor(span*k/3),end=split+Math.floor(span*(k+1)/3)-1;if(end-start>=30)rows.push(runAdaptiveBreakoutV1({startIndex:start,endIndex:end,capital:cap,quiet:true}));}
+ const fmt=x=>Number.isFinite(x)?x.toFixed(2):"∞",positive=rows.filter(x=>x.returnPct>0).length;
+ window.latestAdaptiveWalkForwardV1=rows;
+ out.innerHTML='<p><b>Fixed-parameter walk-forward · unseen final 30%</b></p><p class="muted">Three chronological, non-overlapping test windows with fresh starting capital. Parameters are not optimized. Indicators use only data available up to each candle.</p><div class="grid">'+rows.map((r,i)=>'<div class="card"><small>Window '+(i+1)+' · '+r.start+' → '+r.end+'</small><div class="price">'+fmt(r.returnPct)+'%</div><small>Trades '+r.trades.length+' · PF '+fmt(r.pf)+' · DD '+fmt(r.maxDD)+'%</small></div>').join("")+'</div><p>Positive windows: '+positive+' / '+rows.length+'</p><div style="overflow:auto"><table style="width:100%;border-collapse:collapse;text-align:left"><tr><th>Window</th><th>Trades</th><th>Win rate</th><th>Profit factor</th><th>Return</th><th>Max DD</th></tr>'+rows.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+r.trades.length+'</td><td>'+fmt(r.winRate)+'%</td><td>'+fmt(r.pf)+'</td><td>'+fmt(r.returnPct)+'%</td><td>'+fmt(r.maxDD)+'%</td></tr>').join("")+'</table></div><p class="muted">'+(rows.reduce((a,r)=>a+r.trades.length,0)<30?'CAUTION: Fewer than 30 total out-of-sample trades; evidence is weak.':'Continue validation across more symbols and realistic instrument costs.')+'</p>';
 }
-document.getElementById("runAdaptiveBreakoutV1")?.addEventListener("click",runAdaptiveBreakoutV1);
+document.getElementById("runAdaptiveWalkForwardV1")?.addEventListener("click",runAdaptiveWalkForwardV1);
 
 function runAdaptiveMonteCarloV1(){
  const out=document.getElementById("adaptiveMonteCarloV1Results"),r=window.latestAdaptiveBreakoutV1;
@@ -1415,8 +1427,8 @@ function runAdaptiveMonteCarloV1(){
  const quant=(a,q)=>{const z=[...a].sort((x,y)=>x-y);return z[Math.min(z.length-1,Math.floor((z.length-1)*q))];};
  const rets=results.map(x=>x.ret),dds=results.map(x=>x.dd),neg=rets.filter(x=>x<0).length;
  const fmt=x=>x.toFixed(2);
- out.innerHTML='<p><b>Monte Carlo · '+paths+' deterministic bootstrap paths</b></p><p class="muted">Resamples completed V1 trade R-multiples with replacement; applies 0.25% current-equity risk per sampled trade. This estimates sequence sensitivity only, not future probability. It inherits historical strategy/data assumptions and small-sample bias.</p><div class="grid"><div class="card"><small>5th percentile return</small><div class="price">'+fmt(quant(rets,.05))+'%</div></div><div class="card"><small>Median return</small><div class="price">'+fmt(quant(rets,.50))+'%</div></div><div class="card"><small>95th percentile return</small><div class="price">'+fmt(quant(rets,.95))+'%</div></div><div class="card"><small>Negative paths</small><div class="price">'+fmt(neg/paths*100)+'%</div></div><div class="card"><small>Median max drawdown</small><div class="price">'+fmt(quant(dds,.50))+'%</div></div><div class="card"><small>95th percentile DD</small><div class="price">'+fmt(quant(dds,.95))+'%</div></div></div><p class="muted">'+(rs.length<30?'CAUTION: Only '+rs.length+' trades; bootstrap distribution is highly unreliable. ':'Trade sample: '+rs.length+'. ')+'Seed fixed for repeatability. R multiples include the strategy simulator\'s recorded fees. Does not prove predictive edge.</p>';
- window.latestAdaptiveMonteCarloV1={paths,tradeCount:rs.length,negativePathPct:neg/paths*100,p05:quant(rets,.05),median:quant(rets,.5),p95:quant(rets,.95),medianDD:quant(dds,.5),dd95:quant(dds,.95)};
+ out.innerHTML='<p><b>Monte Carlo · '+paths+' deterministic bootstrap paths</b></p><p class="muted">Resamples completed V1 trade R-multiples with replacement; applies 0.25% current-equity risk per sampled trade. This estimates sequence sensitivity only, not future probability. It inherits historical strategy/data assumptions and small-sample bias.</p><div class="grid"><div class="card"><small>5th percentile return</small><div class="price">'+fmt(quant(rets,.05))+'%</div></div><div class="card"><small>Median return</small><div class="price">'+fmt(quant(rets,.50))+'%</div></div><div class="card"><small>95th percentile return</small><div class="price">'+fmt(quant(rets,.95))+'%</div></div><div class="card"><small>Negative paths</small><div class="price">'+fmt(neg/paths*100)+'%</div></div><div class="card"><small>Median max drawdown</small><div class="price">'+fmt(-quant(dds.map(x=>-x),.50))+'%</div></div><div class="card"><small>95th percentile DD magnitude</small><div class="price">'+fmt(quant(dds.map(x=>-x),.95))+'%</div></div></div><p class="muted">'+(rs.length<30?'CAUTION: Only '+rs.length+' trades; bootstrap distribution is highly unreliable. ':'Trade sample: '+rs.length+'. ')+'Seed fixed for repeatability. R multiples include the strategy simulator\'s recorded fees. Does not prove predictive edge.</p>';
+ window.latestAdaptiveMonteCarloV1={paths,tradeCount:rs.length,negativePathPct:neg/paths*100,p05:quant(rets,.05),median:quant(rets,.5),p95:quant(rets,.95),medianDD:quant(dds.map(x=>-x),.5),dd95:quant(dds.map(x=>-x),.95)};
 }
 document.getElementById("runAdaptiveMonteCarloV1")?.addEventListener("click",runAdaptiveMonteCarloV1);
 
