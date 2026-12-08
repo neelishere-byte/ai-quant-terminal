@@ -6,7 +6,7 @@ on:
     - cron: "45 2 * * 0"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   collect:
@@ -26,6 +26,21 @@ jobs:
 
       - name: Collect ten-year global daily history
         run: python data-engine/collector.py
+
+      - name: Publish validated datasets to dashboard
+        run: python data-engine/publish_market_data.py
+
+      - name: Commit refreshed dashboard history
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/market-data.json
+          if git diff --cached --quiet; then
+            echo "No market data changes to publish"
+          else
+            git commit -m "Refresh global historical market data"
+            git push
+          fi
 
       - name: Upload historical datasets and collection report
         uses: actions/upload-artifact@v4
