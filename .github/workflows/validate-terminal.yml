@@ -27,6 +27,7 @@ jobs:
           python - <<'PY'
           from html.parser import HTMLParser
           from pathlib import Path
+          import re
 
           class ScriptExtractor(HTMLParser):
               def __init__(self):
@@ -118,7 +119,9 @@ jobs:
 
           source = Path("index.html").read_text(encoding="utf-8")
           parser = IdCollector()
-          parser.feed(source)
+          # Ignore HTML snippets inside JavaScript template strings; they are generated dynamically and are not static DOM IDs.
+          static_html = re.sub(r"<script\\b[^>]*>.*?</script>", "", source, flags=re.IGNORECASE | re.DOTALL)
+          parser.feed(static_html)
           counts = {}
           for value in parser.ids:
               counts[value] = counts.get(value, 0) + 1
