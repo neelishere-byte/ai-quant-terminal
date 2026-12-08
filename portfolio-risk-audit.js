@@ -217,3 +217,41 @@ function initPortfolioRobustnessLab(){
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(initPortfolioRobustnessLab,700));else setTimeout(initPortfolioRobustnessLab,700);
 })();
+
+(function(){
+function initPortfolioMonteCarlo(){
+ if(document.getElementById("portfolioMonteCarloLab"))return;
+ const anchor=document.getElementById("portfolioRiskRobustness")||document.getElementById("riskStressAudit")||document.getElementById("portfolioRiskAuditSimulator")||document.querySelector("footer")||document.body;
+ const p=document.createElement("section");p.id="portfolioMonteCarloLab";p.className="panel";
+ p.style.cssText="margin:22px 0;padding:20px;border:1px solid var(--border,#334155);border-radius:16px;background:var(--card,rgba(15,23,42,.55))";
+ p.innerHTML='<h2 style="margin:0 0 6px">Monte Carlo Portfolio Simulator · Block Bootstrap</h2><p class="muted">Resamples contiguous blocks of actual aligned daily multi-market returns to preserve short-term clustering. Historical simulation only; not a forecast or guarantee.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px"><label>Simulation paths<input id="pmcPaths" type="number" min="100" max="5000" step="100" value="1000" style="width:100%"></label><label>Days per path<input id="pmcDays" type="number" min="63" max="756" step="21" value="252" style="width:100%"></label><label>Block length<input id="pmcBlock" type="number" min="2" max="30" value="10" style="width:100%"></label></div><div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0"><button type="button" id="pmcRun">Run Monte Carlo</button><button type="button" id="pmcExport">Export Simulation CSV</button></div><div id="pmcResults" aria-live="polite" class="muted">Ready · requires at least two markets with 180+ aligned daily returns.</div><p class="muted" id="pmcNote">Equal-weight daily portfolio returns; no transaction costs, taxes, financing, market impact or broker contract sizing. Past return distribution may not represent future risk.</p>';
+ if(anchor===document.body)document.body.appendChild(p);else anchor.insertAdjacentElement("afterend",p);
+ const $=id=>document.getElementById(id);let latest=null;
+ function marketReturns(){
+  if(typeof dashboardMarketData==="undefined"||!dashboardMarketData)throw Error("Historical market dataset is not loaded.");
+  const defs=[["gold_futures","Gold"],["silver","Silver"],["crude_oil","Crude"],["nifty50","NIFTY 50"],["bitcoin","Bitcoin"]],maps={};
+  defs.forEach(([key,name])=>{const a=dashboardMarketData[key]?.candles;if(!Array.isArray(a))return;const d=a.map(x=>({date:String(x.date||""),close:Number(x.close)})).filter(x=>x.date&&x.close>0&&Number.isFinite(x.close)).sort((x,y)=>x.date.localeCompare(y.date));const m={};for(let i=1;i<d.length;i++)m[d[i].date]=d[i].close/d[i-1].close-1;if(Object.keys(m).length>=100)maps[name]=m});
+  const names=Object.keys(maps);if(names.length<2)throw Error("At least two markets with 100+ daily returns are required.");
+  const sets=names.map(n=>new Set(Object.keys(maps[n]))),dates=[...sets[0]].filter(d=>sets.every(s=>s.has(d))).sort();
+  if(dates.length<180)throw Error("Only "+dates.length+" aligned returns; 180 are required.");
+  return {names,dates,r:dates.map(d=>names.reduce((z,n)=>z+maps[n][d],0)/names.length)};
+ }
+ function quant(a,q){return a[Math.min(a.length-1,Math.max(0,Math.floor(q*(a.length-1))))]}
+ function run(){
+  try{
+   const d=marketReturns(),paths=Math.max(100,Math.min(5000,Math.floor(Number($("pmcPaths").value)||1000))),days=Math.max(63,Math.min(756,Math.floor(Number($("pmcDays").value)||252))),block=Math.max(2,Math.min(30,Math.floor(Number($("pmcBlock").value)||10))),r=d.r;
+   let seed=20261208;const rand=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296};
+   const finals=[],drawdowns=[],pathRows=[];let losses=0;
+   for(let k=0;k<paths;k++){let eq=10000,peak=eq,dd=0,idx=0;while(idx<days){const start=Math.floor(rand()*r.length);for(let b=0;b<block&&idx<days;b++,idx++){const x=r[(start+b)%r.length];eq*=1+x;peak=Math.max(peak,eq);dd=Math.min(dd,(eq/peak-1)*100)}}const ret=(eq/10000-1)*100;finals.push(ret);drawdowns.push(dd);if(ret<0)losses++;pathRows.push([k+1,eq,ret,dd])}
+   finals.sort((a,b)=>a-b);drawdowns.sort((a,b)=>a-b);
+   const median=quant(finals,.5),p5=quant(finals,.05),p95=quant(finals,.95),medianDD=quant(drawdowns,.5),tailDD=quant(drawdowns,.05);
+   latest={markets:d.names,dates:[d.dates[0],d.dates[d.dates.length-1]],paths,days,block,median,p5,p95,lossProbability:losses/paths*100,medianDD,tailDD,pathRows};
+   $("pmcResults").innerHTML='<p><b>Data:</b> '+d.names.join(" · ")+'<br><b>Aligned history:</b> '+d.dates[0]+' → '+d.dates[d.dates.length-1]+' · '+r.length+' daily returns</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px">'+[['Median return',median.toFixed(2)+'%'],['5th percentile return',p5.toFixed(2)+'%'],['95th percentile return',p95.toFixed(2)+'%'],['Paths ending negative',(losses/paths*100).toFixed(1)+'%'],['Median max drawdown',medianDD.toFixed(2)+'%'],['Worst 5% max drawdown',tailDD.toFixed(2)+'%']].map(x=>'<div class="card"><small>'+x[0]+'</small><h3>'+x[1]+'</h3></div>').join("")+'</div><p class="muted">Starting equity $10,000 · '+paths+' deterministic paths · '+days+' sessions · '+block+'-day moving blocks.</p>';
+   $("pmcNote").textContent="Interpretation: percentile outcomes describe resampled historical scenarios, not confidence bounds. Equal-weight portfolio; overlapping blocks and cross-market correlations are inherited from aligned dates. Costs are excluded.";
+  }catch(e){$("pmcResults").textContent=e.message||String(e)}
+ }
+ $("pmcRun").addEventListener("click",run);
+ $("pmcExport").addEventListener("click",()=>{if(!latest)run();if(!latest)return;const rows=[["path","final_equity_usd","return_pct","max_drawdown_pct"],...latest.pathRows];const csv=rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="portfolio-monte-carlo-paths.csv";a.click();URL.revokeObjectURL(url)});
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(initPortfolioMonteCarlo,900));else setTimeout(initPortfolioMonteCarlo,900);
+})();
