@@ -106,6 +106,7 @@ jobs:
           python - <<'PY'
           from html.parser import HTMLParser
           from pathlib import Path
+          import re
 
           class IdCollector(HTMLParser):
               def __init__(self):
