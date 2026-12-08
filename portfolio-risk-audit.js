@@ -95,3 +95,30 @@ function initMultiMarketAllocator(){
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",initMultiMarketAllocator);else initMultiMarketAllocator();
 })();
+
+(function(){
+function attachLiveMarketRiskInputs(){
+ const runBtn=document.getElementById("mmaRun"),section=document.getElementById("multiMarketAllocator");
+ if(!runBtn||!section||document.getElementById("mmaLoadActual"))return;
+ const b=document.createElement("button");b.id="mmaLoadActual";b.type="button";b.textContent="Load Actual Bundled Market Data";b.style.cssText="margin:10px 8px 0 0";runBtn.parentNode.insertBefore(b,runBtn);
+ const keys=[["gold_futures","Gold / XAUUSD"],["silver","Silver"],["crude_oil","Crude Oil"],["nifty50","NIFTY 50"],["bitcoin","Bitcoin"]];
+ b.addEventListener("click",()=>{
+  try{
+   if(typeof dashboardMarketData==="undefined"||!dashboardMarketData)throw new Error("Bundled market data abhi load nahi hua. Data refresh/load karke dobara try karein.");
+   const series={};
+   keys.forEach(([key,label])=>{const raw=dashboardMarketData[key]?.candles;if(!Array.isArray(raw))return;const d=raw.map(x=>({date:String(x.date||""),close:Number(x.close)})).filter(x=>x.date&&Number.isFinite(x.close)&&x.close>0).sort((a,b)=>a.date.localeCompare(b.date));const r={};for(let i=1;i<d.length;i++)r[d[i].date]=d[i].close/d[i-1].close;if(Object.keys(r).length>=100)series[label]=r});
+   const names=Object.keys(series);if(names.length<2)throw new Error("Kam se kam 2 markets ka 100+ daily return data zaroori hai.");
+   const sets=names.map(n=>new Set(Object.keys(series[n]))),common=[...sets[0]].filter(d=>sets.every(x=>x.has(d))).sort();if(common.length<100)throw new Error("Markets ke beech common daily history 100 sessions se kam hai.");
+   const vals=names.map(n=>common.map(d=>series[n][d])),mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+   const std=a=>{const m=mean(a);return Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/(a.length-1))*Math.sqrt(252)*100};
+   const corr=(a,c)=>{const ma=mean(a),mc=mean(c),den=Math.sqrt(a.reduce((z,x)=>z+(x-ma)**2,0)*c.reduce((z,x)=>z+(x-mc)**2,0));return den?a.reduce((z,x,i)=>z+(x-ma)*(c[i]-mc),0)/den:0};
+   keys.forEach((x,i)=>{const el=document.getElementById("mmaVol"+i);if(el)el.value="0"});
+   names.forEach((n,i)=>{const idx=keys.findIndex(x=>x[1]===n),el=document.getElementById("mmaVol"+idx);if(el)el.value=std(vals[i]).toFixed(2)});
+   const cs=[];for(let i=0;i<names.length;i++)for(let j=i+1;j<names.length;j++)cs.push(corr(vals[i],vals[j]));
+   document.getElementById("mmaCorr").value=mean(cs).toFixed(3);runBtn.click();
+   document.getElementById("mmaNote").textContent="Loaded "+names.length+" markets · "+common.length+" aligned daily return sessions · volatility and average pairwise correlation calculated from bundled historical data. Missing markets are excluded; allocation is valid only for loaded markets. Equal-correlation approximation, not full covariance optimization.";
+  }catch(e){const note=document.getElementById("mmaNote");if(note)note.textContent=e.message||String(e)}
+ });
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(attachLiveMarketRiskInputs,500));else setTimeout(attachLiveMarketRiskInputs,500);
+})();
