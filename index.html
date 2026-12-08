@@ -1003,7 +1003,7 @@ function pRender(){
  const riskNotice=openRisk.unprotected.length?" · BLOCKED: unprotected exposure":(riskRatio>=1?" · LIMIT REACHED":riskRatio>=.8?" · NEAR LIMIT":"");
  document.getElementById("paperOpen").innerHTML=paper.positions.length?'<table style="width:100%;border-collapse:collapse"><tr><th>Side</th><th>Qty</th><th>Entry</th><th>SL (edit)</th><th>TP (edit)</th><th>Mark</th><th>Unrealized</th><th>Action</th></tr>'+paper.positions.map(p=>'<tr><td>'+p.side+'</td><td>'+p.qty+'</td><td>'+money(p.entry)+'</td><td><input id="psl_'+p.id+'" type="number" step="0.01" value="'+(p.sl??"")+'" style="width:90px"></td><td><input id="ptp_'+p.id+'" type="number" step="0.01" value="'+(p.tp??"")+'" style="width:90px"></td><td>'+money(px||p.entry)+'</td><td>'+money((p.side==="BUY"?1:-1)*((px||p.entry)-p.entry)*p.qty)+'</td><td><button type="button" onclick="paperSaveStops(\''+p.id+'\')">Save SL/TP</button> <button type="button" onclick="paperClose(\''+p.id+'\')">Close</button></td></tr>').join("")+'</table>':'<p class="muted">No open positions.</p>';
  const paperRiskBadge=document.getElementById("paperStatus");
- if(paperRiskBadge&&paperStatus?.textContent!==undefined){
+ if(paperRiskBadge){
   const prior=paperRiskBadge.textContent||"";
   if(openRisk.unprotected.length||riskRatio>=.8)paperRiskBadge.textContent=prior.replace(/ · RISK STATUS:.*$/,"")+" · RISK STATUS: "+(openRisk.unprotected.length?"UNPROTECTED EXPOSURE":riskRatio>=1?"COMBINED LIMIT REACHED":"NEAR COMBINED LIMIT");
  }
