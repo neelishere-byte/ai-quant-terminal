@@ -1,5 +1,6 @@
 import importlib.util
 import unittest
+from datetime import date, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,7 +15,7 @@ class BacktestEngineTests(unittest.TestCase):
         rows = []
         for i, price in enumerate(prices):
             rows.append({
-                "date": f"2020-01-{i + 1:02d}",
+                "date": (date(2020, 1, 1) + timedelta(days=i)).isoformat(),
                 "open": price, "high": price + 1,
                 "low": price - 1, "close": price
             })
