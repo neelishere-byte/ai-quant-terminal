@@ -1754,7 +1754,16 @@ function evaluatePaperSignalJournal(){
 }
 function renderPaperSignalJournal(){
  const rows=evaluatePaperSignalJournal(),el=document.getElementById("paperSignalJournalResults");if(!el)return;
- el.innerHTML='<p>'+rows.length+' locally stored scans (last 1,000)</p><div style="overflow:auto"><table><tr><th>Date</th><th>Market</th><th>Signal</th><th>Setup</th><th>Ref</th><th>SL</th><th>TP</th><th>Qty</th><th>Decision</th><th>5-bar Outcome</th></tr>'+rows.slice(-20).reverse().map(r=>'<tr>'+[r.date,r.market,r.side,r.setup,r.ref,r.sl??"",r.tp??"",r.qty,r.decision,r.outcome?(r.hit?"HIT":"MISS")+" · "+Number(r.forward5Return).toFixed(2)+"%":"PENDING"].map(v=>'<td>'+String(v??"")+'</td>').join('')+'</tr>').join('')+'</table></div>';
+ const evaluated=rows.filter(r=>r.outcome),wins=evaluated.filter(r=>r.hit),pending=rows.length-evaluated.length;
+ const avg=evaluated.length?evaluated.reduce((a,r)=>a+(Number(r.forward5Return)||0),0)/evaluated.length:0;
+ const markets=[...new Set(rows.map(r=>r.market))];
+ const byMarket=markets.map(m=>{const a=evaluated.filter(r=>r.market===m),w=a.filter(r=>r.hit).length,ret=a.length?a.reduce((v,r)=>v+(Number(r.forward5Return)||0),0)/a.length:0;return {market:m,n:a.length,wr:a.length?w/a.length*100:0,avg:ret};});
+ const f=n=>Number.isFinite(n)?n.toFixed(2):"—";
+ el.innerHTML='<p>'+rows.length+' locally stored scans (last 1,000)</p>'+
+ '<div class="grid"><div class="metric-card"><span class="muted">Evaluated signals</span><h3>'+evaluated.length+'</h3></div><div class="metric-card"><span class="muted">5-bar hit rate</span><h3>'+(evaluated.length?f(wins.length/evaluated.length*100)+'%':'—')+'</h3></div><div class="metric-card"><span class="muted">Avg. forward return</span><h3>'+ (evaluated.length?f(avg)+'%':'—')+'</h3></div><div class="metric-card"><span class="muted">Pending</span><h3>'+pending+'</h3></div></div>'+
+ (byMarket.length?'<h3>Market breakdown</h3><div style="overflow:auto"><table><tr><th>Market</th><th>Evaluated</th><th>Hit rate</th><th>Avg. 5-bar return</th></tr>'+byMarket.map(x=>'<tr><td>'+x.market+'</td><td>'+x.n+'</td><td>'+(x.n?f(x.wr)+'%':'—')+'</td><td>'+(x.n?f(x.avg)+'%':'—')+'</td></tr>').join('')+'</table></div>':'')+
+ '<div style="overflow:auto"><table><tr><th>Date</th><th>Market</th><th>Signal</th><th>Setup</th><th>Ref</th><th>SL</th><th>TP</th><th>Qty</th><th>Decision</th><th>5-bar Outcome</th></tr>'+rows.slice(-20).reverse().map(r=>'<tr>'+[r.date,r.market,r.side,r.setup,r.ref,r.sl??"",r.tp??"",r.qty,r.decision,r.outcome?(r.hit?"HIT":"MISS")+" · "+f(Number(r.forward5Return))+"%":"PENDING"].map(v=>'<td>'+String(v??"")+'</td>').join('')+'</tr>').join('')+'</table></div>'+
+ '<p class="muted">Hit rate is the share of signals whose forward 5-bar close return is positive; it does not mean stop-loss or take-profit was hit. Small samples are descriptive only.</p>';
 }
 function exportPaperSignalJournal(){
  const rows=JSON.parse(localStorage.getItem("aiQuantSignalJournal")||"[]");if(!rows.length)return;
