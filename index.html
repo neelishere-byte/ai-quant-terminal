@@ -1003,6 +1003,24 @@ async function loadDashboardMarketData(){
   if(!response.ok) throw new Error("HTTP "+response.status);
   const payload=await response.json();
   dashboardMarketData=payload.markets||{};
+  // Populate the history selector from every dataset actually published.
+  const historySelect=document.getElementById("autoSymbol");
+  if(historySelect){
+   const previous=historySelect.value;
+   historySelect.innerHTML="";
+   Object.entries(dashboardMarketData).forEach(([key,item])=>{
+    if(!Array.isArray(item?.candles)||!item.candles.length||!item.ticker)return;
+    const option=document.createElement("option");
+    option.value=item.ticker;
+    option.textContent=item.ticker+" · "+item.candles.length+" daily candles";
+    historySelect.appendChild(option);
+   });
+   if([...historySelect.options].some(o=>o.value===previous))historySelect.value=previous;
+   else if(historySelect.options.length)historySelect.selectedIndex=0;
+  }
+  Object.entries(dashboardMarketData).forEach(([key,item])=>{
+   if(item?.ticker)dashboardSymbolKeys[item.ticker]=key;
+  });
   // Load the published gold-futures history into Paper Trading on first visit.
   // Never replace candles already loaded by the user (CSV or another symbol).
   if(!Array.isArray(candleData)||!candleData.length){
@@ -1299,14 +1317,15 @@ async function fetchYahooHistory(){
  const status=document.getElementById("btStatus");
  const btn=document.getElementById("loadAutoData");
  const keys={"GC=F":"gold_futures","XAUUSD=X":"gold_spot","SI=F":"silver","CL=F":"crude_oil","^NSEI":"nifty50","BTC-USD":"bitcoin"};
+ const selectedKey=Object.keys(dashboardMarketData).find(k=>dashboardMarketData[k]?.ticker===symbol)||keys[symbol];
  btn.disabled=true;btn.textContent="Loading...";
  status.textContent="GitHub data store se historical candles load ho rahe hain...";
  try{
   const response=await fetch("./data/market-data.json?refresh="+Date.now(),{cache:"no-store"});
   if(!response.ok) throw new Error("Market data file abhi publish nahi hui (HTTP "+response.status+").");
   const payload=await response.json();
-  const item=payload.markets?.[keys[symbol]];
-  if(!item?.candles?.length) throw new Error("Is symbol ka data store mein nahi mila. GitHub Actions workflow run karna hoga.");
+  const item=payload.markets?.[selectedKey];
+  if(!item?.candles?.length) throw new Error("Is symbol ka published historical dataset nahi mila. Collection report check karein.");
   candleData=item.candles.map(x=>({date:x.date,open:+x.open,high:+x.high,low:+x.low,close:+x.close})).filter(x=>[x.open,x.high,x.low,x.close].every(Number.isFinite));
   if(candleData.length<100) throw new Error("Valid candles 100 se kam hain.");
   status.textContent="AUTO DATA LOADED: "+symbol+" | "+candleData.length+" daily candles | "+candleData[0].date+" to "+candleData[candleData.length-1].date+". Ab backtest chalao.";
