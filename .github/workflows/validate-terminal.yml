@@ -72,6 +72,8 @@ jobs:
         run: |
           python - <<'PY'
           import json
+          import math
+          from datetime import date, datetime, timezone
           from pathlib import Path
 
           path = Path("data/market-data.json")
@@ -79,27 +81,42 @@ jobs:
           markets = payload.get("markets")
           if not isinstance(markets, dict) or not markets:
               raise SystemExit("Market data JSON has no market datasets")
+          updated = payload.get("updated_at")
+          if not updated:
+              raise SystemExit("Market data JSON is missing updated_at")
+          datetime.fromisoformat(updated.replace("Z", "+00:00"))
+
           total = 0
           for name, market in markets.items():
               candles = market.get("candles") if isinstance(market, dict) else None
-              if not isinstance(candles, list):
-                  raise SystemExit(f"{name}: candles must be an array")
+              if not isinstance(candles, list) or len(candles) < 100:
+                  raise SystemExit(f"{name}: expected at least 100 candles")
               previous = ""
+              seen = set()
               for candle in candles:
                   for field in ("date", "open", "high", "low", "close"):
                       if field not in candle:
                           raise SystemExit(f"{name}: candle missing {field}")
-                  if not all(isinstance(candle[k], (int, float)) for k in ("open", "high", "low", "close")):
-                      raise SystemExit(f"{name}: non-numeric OHLC value")
+                  try:
+                      date.fromisoformat(candle["date"])
+                  except (TypeError, ValueError):
+                      raise SystemExit(f"{name}: invalid ISO date {candle.get('date')!r}")
+                  if candle["date"] in seen:
+                      raise SystemExit(f"{name}: duplicate candle date {candle['date']}")
+                  seen.add(candle["date"])
+                  values = [candle[k] for k in ("open", "high", "low", "close")]
+                  if not all(isinstance(v, (int, float)) and math.isfinite(v) and v > 0 for v in values):
+                      raise SystemExit(f"{name}: OHLC values must be finite positive numbers")
                   if candle["high"] < max(candle["open"], candle["close"], candle["low"]):
                       raise SystemExit(f"{name}: invalid high/low range")
                   if candle["low"] > min(candle["open"], candle["close"], candle["high"]):
                       raise SystemExit(f"{name}: invalid low/high range")
-                  if candle["date"] < previous:
-                      raise SystemExit(f"{name}: candle dates are not ordered")
+                  if candle["date"] <= previous:
+                      raise SystemExit(f"{name}: candle dates are not strictly increasing")
                   previous = candle["date"]
               total += len(candles)
-          print(f"Validated {len(markets)} market dataset(s), {total} candle(s)")
+              print(f"DATA QUALITY PASS {name}: {len(candles)} candles | {candles[0]['date']} -> {candles[-1]['date']}")
+          print(f"Validated {len(markets)} market dataset(s), {total} candle(s); timestamp {updated}")
           PY
       - name: Validate dashboard workspace navigation and feature preservation
         run: |
