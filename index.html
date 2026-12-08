@@ -1344,9 +1344,13 @@ function runAdaptiveBreakoutV1(){
  const n=d.length,cl=d.map(x=>x.close),ema=(period)=>{const a=new Array(n),k=2/(period+1);let e=cl[0];for(let i=0;i<n;i++){e=i===0?cl[i]:cl[i]*k+e*(1-k);a[i]=e;}return a;};
  const e50=ema(50),e200=ema(200),atr=new Array(n).fill(NaN),adx=new Array(n).fill(NaN),tr=new Array(n).fill(0),pdm=new Array(n).fill(0),mdm=new Array(n).fill(0);
  for(let i=1;i<n;i++){const up=d[i].high-d[i-1].high,dn=d[i-1].low-d[i].low;pdm[i]=up>dn&&up>0?up:0;mdm[i]=dn>up&&dn>0?dn:0;tr[i]=Math.max(d[i].high-d[i].low,Math.abs(d[i].high-cl[i-1]),Math.abs(d[i].low-cl[i-1]));}
- const dx=new Array(n).fill(NaN);
- for(let i=14;i<n;i++){let ts=0,ps=0,ms=0;for(let j=i-13;j<=i;j++){ts+=tr[j];ps+=pdm[j];ms+=mdm[j];}atr[i]=ts/14;const p=ts?100*ps/ts:0,m=ts?100*ms/ts:0;dx[i]=p+m?100*Math.abs(p-m)/(p+m):0;}
- for(let i=27;i<n;i++){let sum=0,c=0;for(let j=i-13;j<=i;j++)if(Number.isFinite(dx[j])){sum+=dx[j];c++;}if(c===14)adx[i]=sum/c;}
+ const dx=new Array(n).fill(NaN),smTR=new Array(n).fill(NaN),smPlus=new Array(n).fill(NaN),smMinus=new Array(n).fill(NaN);
+ let initTR=0,initPlus=0,initMinus=0;for(let j=1;j<=14;j++){initTR+=tr[j];initPlus+=pdm[j];initMinus+=mdm[j];}
+ smTR[14]=initTR;smPlus[14]=initPlus;smMinus[14]=initMinus;
+ for(let i=15;i<n;i++){smTR[i]=smTR[i-1]-smTR[i-1]/14+tr[i];smPlus[i]=smPlus[i-1]-smPlus[i-1]/14+pdm[i];smMinus[i]=smMinus[i-1]-smMinus[i-1]/14+mdm[i];}
+ for(let i=14;i<n;i++){atr[i]=smTR[i]/14;const p=smTR[i]?100*smPlus[i]/smTR[i]:0,m=smTR[i]?100*smMinus[i]/smTR[i]:0;dx[i]=p+m?100*Math.abs(p-m)/(p+m):0;}
+ let initialADX=0;for(let i=14;i<=27;i++)initialADX+=dx[i];adx[27]=initialADX/14;
+ for(let i=28;i<n;i++)adx[i]=(adx[i-1]*13+dx[i])/14;
  let equity=cap0,peak=cap0,maxDD=0,pos=null,trades=[],equityCurve=[],cooldown=0,lossStreak=0,blockedDaily=0,signals=0,partialCount=0,dayStartEquity=cap0,dayRealized=0,lastDate="";
  const closePosition=(price,qty,reason,date)=>{const gross=(price-pos.entry)*qty,exitFee=cost*qty*price,pnl=gross-exitFee;equity+=pnl;dayRealized+=pnl;pos.remaining-=qty;pos.realized+=pnl;if(pos.remaining<1e-10){trades.push({entryDate:pos.date,exitDate:date,entry:pos.entry,exit:price,qty:pos.qty,pnl:pos.realized,rMultiple:pos.riskBudget>0?pos.realized/pos.riskBudget:0,reason:reason,partial:pos.partial?"yes":"no"});if(pos.realized<0)lossStreak++;else lossStreak=0;if(lossStreak>=3){cooldown=5;lossStreak=0;}pos=null;}return pnl;};
  for(let i=201;i<n;i++){
