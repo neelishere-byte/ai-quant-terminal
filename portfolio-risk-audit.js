@@ -57,3 +57,41 @@ function initRiskStressAudit(){
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",initRiskStressAudit);else initRiskStressAudit();
 })();
+
+(function(){
+function initMultiMarketAllocator(){
+ if(document.getElementById("multiMarketAllocator"))return;
+ const anchor=document.getElementById("riskStressAudit");if(!anchor)return;
+ const p=document.createElement("section");p.id="multiMarketAllocator";p.className="panel";
+ p.style.cssText="margin:16px 0 24px;padding:20px;border:1px solid var(--border,#334155);border-radius:16px;background:var(--card,rgba(15,23,42,.55))";
+ const names=["Gold / XAUUSD","Silver","Crude Oil","NIFTY 50","Bitcoin"];
+ p.innerHTML='<h2 style="margin:0 0 6px">Multi-Market Exposure & Correlation Allocator</h2><p class="muted" style="margin:0 0 14px">Enter annualized volatility estimates from the same lookback period. Allocations are inverse-volatility estimates with a 35% per-market cap; correlation input adjusts estimated portfolio volatility. This does not connect to live prices or place orders.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px"><div class="card"><label>Portfolio risk budget ($)</label><input id="mmaBudget" type="number" min="1" step="1" value="100" style="width:100%"></div><div class="card"><label>Average pairwise correlation</label><input id="mmaCorr" type="number" min="-0.99" max="1" step="0.01" value="0.30" style="width:100%"><small>Use same-period return correlations</small></div><div class="card"><label>Max allocation per market (%)</label><input id="mmaCap" type="number" min="5" max="100" step="1" value="35" style="width:100%"></div></div><div style="overflow:auto;margin-top:14px"><table style="width:100%;border-collapse:collapse;min-width:520px"><thead><tr><th style="text-align:left;padding:8px">Market</th><th style="text-align:left;padding:8px">Annualized Volatility (%)</th><th style="text-align:left;padding:8px">Risk Allocation</th><th style="text-align:left;padding:8px">Budget Amount</th></tr></thead><tbody>'+names.map((name,i)=>'<tr><td style="padding:8px">'+name+'</td><td style="padding:8px"><input id="mmaVol'+i+'" type="number" min="0.1" max="500" step="0.1" value="'+[18,28,32,20,65][i]+'" style="width:110px"></td><td id="mmaWeight'+i+'" style="padding:8px">—</td><td id="mmaAmount'+i+'" style="padding:8px">—</td></tr>').join("")+'</tbody></table></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:14px"><div class="card"><small>Estimated portfolio volatility</small><h3 id="mmaPortVol">—</h3></div><div class="card"><small>Top market allocation</small><h3 id="mmaTop">—</h3></div><div class="card"><small>Markets included</small><h3>5</h3></div></div><button id="mmaRun" type="button" style="margin-top:12px">Calculate Risk Allocation</button><p id="mmaNote" class="muted" style="margin:10px 0 0">Illustrative default volatility values — replace with measured values before relying on this estimate.</p><button id="mmaCsv" type="button" class="secondary" style="margin-top:10px">Export Allocation CSV</button>';
+ anchor.insertAdjacentElement("afterend",p);
+ const $=id=>document.getElementById(id),money=v=>"$"+v.toFixed(2);
+ let last=[];
+ function calc(){
+  const vols=names.map((_,i)=>Number($("mmaVol"+i).value)),budget=Number($("mmaBudget").value),corr=Number($("mmaCorr").value),cap=Number($("mmaCap").value)/100;
+  if(vols.some(v=>!Number.isFinite(v)||v<=0)||!Number.isFinite(budget)||budget<=0||!Number.isFinite(corr)||corr<-.99||corr>1||!Number.isFinite(cap)||cap<=0||cap>1){$("mmaNote").textContent="Invalid input: volatility and budget must be positive; correlation -0.99 to 1; cap greater than 0 and at most 100%.";return}
+  if(cap*names.length<.9999){$("mmaNote").textContent="A 35% cap across five markets cannot allocate the full budget. Increase cap to at least 20%.";if(cap*names.length<.9999)return}
+  let w=vols.map(v=>1/v),fixed=Array(5).fill(false),weights=Array(5).fill(0);
+  for(let step=0;step<6;step++){
+   const free=w.reduce((a,v,i)=>a+(!fixed[i]?v:0),0),remaining=1-weights.reduce((a,v)=>a+v,0);
+   if(free<=0)break;
+   let changed=false;
+   w.forEach((v,i)=>{if(!fixed[i]&&remaining*v/free>cap){weights[i]=cap;fixed[i]=true;changed=true}});
+   if(!changed){w.forEach((v,i)=>{if(!fixed[i])weights[i]=remaining*v/free});break}
+  }
+  const variance=vols.reduce((sum,vi,i)=>sum+weights[i]*weights[i]*vi*vi,0)+2*vols.reduce((sum,vi,i)=>sum+vols.slice(i+1).reduce((z,vj,j)=>z+weights[i]*weights[i+j+1]*vi*vj*corr,0),0);
+  const portVol=Math.sqrt(Math.max(0,variance)),maxI=weights.indexOf(Math.max(...weights));
+  last=names.map((name,i)=>({market:name,volatility:vols[i],weight:weights[i],allocation:weights[i]*budget}));
+  last.forEach((r,i)=>{$("mmaWeight"+i).textContent=(r.weight*100).toFixed(1)+"%";$("mmaAmount"+i).textContent=money(r.allocation)});
+  $("mmaPortVol").textContent=portVol.toFixed(2)+"%";$("mmaTop").textContent=names[maxI]+" · "+(weights[maxI]*100).toFixed(1)+"%";
+  $("mmaNote").textContent="Calculated from entered volatility and one average-correlation assumption. Not a full pairwise covariance matrix; estimates are only as reliable as the inputs. Allocation sums to "+(weights.reduce((a,v)=>a+v,0)*100).toFixed(1)+"%.";
+ }
+ $("mmaRun").addEventListener("click",calc);
+ ["mmaBudget","mmaCorr","mmaCap",...names.map((_,i)=>"mmaVol"+i)].forEach(id=>$(id).addEventListener("input",calc));
+ $("mmaCsv").addEventListener("click",()=>{if(!last.length)calc();if(!last.length)return;const rows=[["Market","Annualized Volatility %","Allocation %","Budget Amount"],...last.map(r=>[r.market,r.volatility,(r.weight*100).toFixed(2),r.allocation.toFixed(2)])];const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\\r\\n");const url=URL.createObjectURL(new Blob(["\\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="multi-market-risk-allocation.csv";a.click();URL.revokeObjectURL(url)});
+ calc();
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",initMultiMarketAllocator);else initMultiMarketAllocator();
+})();
