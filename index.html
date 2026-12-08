@@ -421,7 +421,7 @@ th{color:var(--mint);font-weight:750;background:#101a2b}
   <div><label>Max drawdown limit (%)</label><input id="paperDD" type="number" value="10" min="0.1" step="0.1"></div>
  </div>
  <div class="row" style="margin-top:12px"><button id="paperAutoStops" type="button">Auto Set SL / TP (ATR)</button><button id="paperValidateRisk" type="button">Validate Order Risk (No Order)</button><button id="paperSubmit" type="button">Place Demo Order</button><button id="paperCheck" type="button">Check Latest Candle (fills / SL / TP)</button><button id="paperReset" type="button">Reset Demo Account</button></div>
- <div class="card" style="margin:12px 0"><h3>AI Paper Signal Assistant · Manual Approval Required</h3><p class="muted">Reads the currently loaded market candles, calculates a simple trend/breakout setup and proposed risk-sized quantity. It never places an order. You must review and click Place Demo Order yourself.</p><button id="scanPaperSignal" type="button">Scan Current Market</button><button id="preparePaperSignal" type="button" disabled>Prepare Demo Order Fields</button><div id="paperSignalResults"></div></div>
+ <div class="card" style="margin:12px 0"><h3>AI Paper Signal Assistant · Manual Approval Required</h3><p class="muted">Reads the currently loaded market candles, calculates a simple trend/breakout setup and proposed risk-sized quantity. It never places an order. You must review and click Place Demo Order yourself.</p><button id="scanPaperSignal" type="button">Scan Current Market</button><button id="preparePaperSignal" type="button" disabled>Prepare Demo Order Fields</button><div id="paperSignalResults"></div><h4>AI Paper Signal Journal</h4><button id="exportPaperSignalJournal" type="button">Export Signal Journal CSV</button><div id="paperSignalJournalResults"></div></div>
  <div id="paperStatus" class="status">Load historical market data first. Demo account is stored in this browser.</div>
  <div id="paperStats" class="grid"></div>
  <h3>Open Positions / Pending Orders</h3><div id="paperOpen" style="overflow:auto"></div>
@@ -1721,6 +1721,9 @@ function scanPaperSignal(){
  const sizing=side?paperRiskSizing(side,ref,sl):null;
  const qty=sizing?.ok?Math.min(sizing.maxQty,Math.floor(sizing.maxQty*10000)/10000):0;
  latestPaperSignal={side,setup,ref,sl,tp,qty,date:d[n].date,sizing,atr};
+ const journal=JSON.parse(localStorage.getItem("aiQuantSignalJournal")||"[]");
+ journal.push({date:String(d[n].date),market:document.getElementById("marketSelect")?.value||"current-market",side:side||"NONE",setup,ref,sl,tp,atr,qty,decision:!side?"NO TRADE":sizing?.ok?"RISK PASS":"BLOCKED"});
+ localStorage.setItem("aiQuantSignalJournal",JSON.stringify(journal.slice(-1000)));renderPaperSignalJournal();
  document.getElementById("preparePaperSignal").disabled=!(side&&sizing?.ok&&qty>0);
  el.innerHTML='<div class="grid"><div class="metric-card"><b>Signal</b><h3>'+setup+'</h3></div><div class="metric-card"><b>Reference close</b><h3>'+money(ref)+'</h3></div><div class="metric-card"><b>ATR(14)</b><h3>'+money(atr)+'</h3></div><div class="metric-card"><b>Proposed quantity</b><h3>'+qty.toFixed(4)+'</h3></div></div><p>Bar: '+d[n].date+' · Stop: '+(sl?money(sl):"—")+' · Target: '+(tp?money(tp):"—")+'</p><p><b>'+(!side?"NO TRADE":sizing?.ok?"Risk sizing passed":"BLOCKED: "+sizing?.message)+'</b></p><p class="muted">Long/short symmetric 20/50 EMA + 20-bar breakout filter; 2 ATR stop, 4 ATR target. Research heuristic only; not a validated live signal.</p>';
  return latestPaperSignal;
@@ -1736,6 +1739,19 @@ function preparePaperSignal(){
 }
 document.getElementById("scanPaperSignal")?.addEventListener("click",scanPaperSignal);
 document.getElementById("preparePaperSignal")?.addEventListener("click",preparePaperSignal);
+
+
+function renderPaperSignalJournal(){
+ const rows=JSON.parse(localStorage.getItem("aiQuantSignalJournal")||"[]"),el=document.getElementById("paperSignalJournalResults");if(!el)return;
+ el.innerHTML='<p>'+rows.length+' locally stored scans (last 1,000)</p><div style="overflow:auto"><table><tr><th>Date</th><th>Market</th><th>Signal</th><th>Setup</th><th>Ref</th><th>SL</th><th>TP</th><th>Qty</th><th>Decision</th></tr>'+rows.slice(-20).reverse().map(r=>'<tr>'+[r.date,r.market,r.side,r.setup,r.ref,r.sl??"",r.tp??"",r.qty,r.decision].map(v=>'<td>'+String(v??"")+'</td>').join('')+'</tr>').join('')+'</table></div>';
+}
+function exportPaperSignalJournal(){
+ const rows=JSON.parse(localStorage.getItem("aiQuantSignalJournal")||"[]");if(!rows.length)return;
+ const keys=["date","market","side","setup","ref","sl","tp","atr","qty","decision"],csv=[keys,...rows.map(r=>keys.map(k=>r[k]??""))].map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");
+ const url=URL.createObjectURL(new Blob([csv],{type:"text/csv"})),a=document.createElement("a");a.href=url;a.download="ai-paper-signal-journal.csv";a.click();URL.revokeObjectURL(url);
+}
+document.getElementById("exportPaperSignalJournal")?.addEventListener("click",exportPaperSignalJournal);
+renderPaperSignalJournal();
 
 function buildExecutiveResearchReport(){
  const wf=window.latestAIStrategyWalkForward||[],risk=window.latestPortfolioRiskAudit,reg=window.latestCrossMarketRegime||[],shocks=window.latestMarketShockScan||[];
