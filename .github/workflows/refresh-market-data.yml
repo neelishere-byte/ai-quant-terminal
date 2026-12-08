@@ -27,13 +27,35 @@ jobs:
           import math
           import yfinance as yf
 
+          # Broad but deliberately curated starter universe. Yahoo Finance availability
+          # varies by instrument; failed symbols keep their last known-good dataset.
           symbols = {
+              # Metals and energy
               "GC=F": "gold_futures",
               "XAUUSD=X": "gold_spot",
               "SI=F": "silver",
+              "HG=F": "copper",
               "CL=F": "crude_oil",
+              "BZ=F": "brent_oil",
+              "NG=F": "natural_gas",
+              # Indian benchmarks and liquid equities
               "^NSEI": "nifty50",
-              "BTC-USD": "bitcoin"
+              "^BSESN": "sensex",
+              "RELIANCE.NS": "reliance",
+              "TCS.NS": "tcs",
+              "HDFCBANK.NS": "hdfc_bank",
+              # US benchmarks and liquid equities
+              "^GSPC": "sp500",
+              "^IXIC": "nasdaq_composite",
+              "AAPL": "apple",
+              "MSFT": "microsoft",
+              "NVDA": "nvidia",
+              # FX and digital assets
+              "EURUSD=X": "eur_usd",
+              "GBPUSD=X": "gbp_usd",
+              "USDJPY=X": "usd_jpy",
+              "BTC-USD": "bitcoin",
+              "ETH-USD": "ethereum"
           }
 
           path = Path("data/market-data.json")
