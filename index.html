@@ -1362,7 +1362,7 @@ function runAdaptiveBreakoutV1(){
     }
    }
   }
-  const mark=pos?equity+pos.realized+(bar.low-pos.entry)*pos.remaining-cost*pos.remaining*(pos.entry+bar.low):equity;
+  const mark=pos?equity+(bar.low-pos.entry)*pos.remaining-cost*pos.remaining*bar.low:equity;
   peak=Math.max(peak,mark);maxDD=Math.min(maxDD,(mark/peak-1)*100);equityCurve.push({date:bar.date,equity:mark});
   if(cooldown>0)cooldown--;
   if(!pos&&i<n-1&&cooldown===0){
