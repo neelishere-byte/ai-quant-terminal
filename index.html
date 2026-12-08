@@ -1019,8 +1019,23 @@ async function loadDashboardMarketData(){
    else if(historySelect.options.length)historySelect.selectedIndex=0;
   }
   Object.entries(dashboardMarketData).forEach(([key,item])=>{
-   if(item?.ticker)dashboardSymbolKeys[item.ticker]=key;
+   if(!item?.ticker||!Array.isArray(item.candles)||!item.candles.length)return;
+   const ticker=item.ticker;
+   dashboardSymbolKeys[ticker]=key;
+   const marketCategory=/\\.NS$/.test(ticker)?"India Stocks":
+    (["AAPL","MSFT","NVDA","GOOGL","AMZN","TSLA"].includes(ticker)?"US Stocks":
+    (/=X$/.test(ticker)?"Forex":
+    (/-USD$/.test(ticker)?"Crypto":
+    (["GC=F","SI=F","HG=F"].includes(ticker)?"Metals":
+    (["CL=F","BZ=F","NG=F"].includes(ticker)?"Energy":
+    (/^\\^/.test(ticker)?"Indices":"Global Stocks"))))));
+   if(!markets[marketCategory])markets[marketCategory]=[];
+   const last=item.candles[item.candles.length-1];
+   const displayPrice=Number(last.close).toLocaleString("en-US",{maximumFractionDigits:4});
+   if(!markets[marketCategory].some(row=>row[0]===ticker))markets[marketCategory].push([ticker,displayPrice]);
   });
+  // Refresh visible market symbols after published datasets have been merged.
+  loadSymbols();
   // Load the published gold-futures history into Paper Trading on first visit.
   // Never replace candles already loaded by the user (CSV or another symbol).
   if(!Array.isArray(candleData)||!candleData.length){
@@ -1040,7 +1055,9 @@ async function loadDashboardMarketData(){
   updateTerminalOverview();
   choose(selected,document.getElementById("market").value,document.getElementById("currentPrice").textContent);
   const available=Object.entries(dashboardMarketData).filter(([k,v])=>Array.isArray(v?.candles)&&v.candles.length).map(([k,v])=>k+" ("+v.candles.length+" candles)").join(", ");
-  if(note) note.textContent="DATA STATUS: HISTORICAL DATA LOADED · "+(payload.updated_at||"update date unavailable")+". Available datasets: "+(available||"none")+". Selected symbols without a published dataset use SAMPLE values only. Daily historical data, not live quotes.";
+  const summary=payload.collection_summary;
+  const collectionText=summary?" Latest collection: "+summary.imported_this_run+"/"+summary.requested+" imported; "+summary.failed_or_rejected_this_run+" failed/rejected.":"";
+  if(note) note.textContent="DATA STATUS: HISTORICAL DATA LOADED · "+(payload.updated_at||"update date unavailable")+". Available datasets: "+(available||"none")+"."+collectionText+" Selected symbols without a published dataset use SAMPLE values only. Daily historical data, not live quotes.";
  }catch(err){if(note)note.textContent="DATA STATUS: UNAVAILABLE · Historical file could not be loaded ("+err.message+"). Do not treat displayed sample values as market prices. Retry after data refresh.";}
 }
 
