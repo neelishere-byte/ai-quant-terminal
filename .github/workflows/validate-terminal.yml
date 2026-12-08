@@ -128,6 +128,9 @@ jobs:
               print(f"DATA QUALITY PASS {name}: {len(candles)} candles | {candles[0]['date']} -> {candles[-1]['date']}")
           print(f"Validated {len(markets)} market dataset(s), {total} candle(s); timestamp {updated}")
           PY
+      - name: Compile research and data integration engines
+        run: |
+          python -m py_compile backtest-engine/multi_market_backtest.py research-engine/robustness_research.py data-engine/collector.py data-engine/publish_market_data.py
       - name: Run multi-market out-of-sample backtest
         run: |
           python -m py_compile backtest-engine/multi_market_backtest.py
