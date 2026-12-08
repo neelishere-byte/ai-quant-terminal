@@ -414,6 +414,74 @@ footer{border-top:1px solid var(--aqt-line);background:rgba(11,18,33,.8)}
 .paper-empty-state>span{font-size:27px;color:#76cddc}.paper-empty-state b{color:#e5efff;font-size:13px}.paper-empty-state small{font-size:10px}
 @media(max-width:560px){#paperStats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#paperStats .paper-metric{padding:12px}.paper-position-grid,.paper-history-list{grid-template-columns:1fr}.paper-position-price{gap:5px}.paper-position-price>div{padding:8px}.paper-position-price strong{font-size:12px}.paper-position-foot>div{width:100%}.paper-position-foot button{flex:1}}
 
+
+/* AQT SIMPLE HOME + MODULE CARDS V1 */
+.aqt-shell{display:block!important;min-height:100vh}
+.aqt-sidebar{display:none!important}
+.aqt-workspace{width:100%;min-width:0}
+header.aqt-topbar{padding:13px clamp(16px,4vw,52px)}
+.aqt-main{max-width:1380px;padding:24px clamp(15px,4vw,52px) 70px}
+.aqt-status-compact{max-width:1380px;margin:0 auto 14px!important;padding:9px 13px!important;border-radius:10px;font-size:9px!important;letter-spacing:.08em}
+.aqt-home-view{display:block}
+.aqt-home-view[hidden],.aqt-module-view[hidden]{display:none!important}
+.aqt-home-view>.hero{max-width:none;margin:0 0 15px;padding:clamp(20px,3vw,30px);border-radius:18px}
+.aqt-home-view>.hero h2{font-size:clamp(24px,3vw,34px);margin:8px 0}
+.aqt-home-view>.hero p{max-width:650px;font-size:12px}
+.aqt-home-view .topnav{display:none!important}
+.aqt-home-view>#overviewKpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:0 0 28px}
+.aqt-home-view>#overviewKpis>.card{min-height:83px;padding:12px 14px;border-radius:12px}
+.aqt-home-view>#overviewKpis>.card:nth-child(n+5){display:none}
+.aqt-home-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:15px;margin:20px 0 14px}
+.aqt-home-heading>div>span{font-size:9px;font-weight:900;letter-spacing:.17em;color:#7cdce5}
+.aqt-home-heading h2{font-size:22px;margin:5px 0 4px;color:#f0f5ff}
+.aqt-home-heading p{margin:0;color:#91a4c3;font-size:11px}
+.aqt-home-live{padding:7px 10px;border:1px solid rgba(89,220,177,.25);border-radius:99px;background:rgba(43,159,126,.09);color:#91ebc9;font-size:9px;font-weight:900;white-space:nowrap}
+.aqt-module-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.aqt-module-card{position:relative;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:11px;min-height:180px;padding:18px 19px;border-radius:16px;border:1px solid rgba(125,157,215,.22);background:linear-gradient(145deg,rgba(19,34,58,.98),rgba(10,20,37,.99));color:#f0f5ff;box-shadow:0 12px 28px rgba(0,0,0,.16);transition:transform .18s,border-color .18s,box-shadow .18s;cursor:pointer}
+.aqt-module-card:hover{transform:translateY(-3px);border-color:rgba(142,180,255,.55);box-shadow:0 17px 36px rgba(0,0,0,.24)}
+.aqt-module-card-top{display:flex;align-items:center;justify-content:space-between;width:100%}
+.aqt-module-icon{width:42px;height:42px;display:grid;place-items:center;border-radius:12px;font-size:22px;background:rgba(80,130,200,.15)}
+.aqt-module-tag{font-size:8px;font-weight:950;letter-spacing:.14em;color:#a6badb;padding:6px 8px;border-radius:99px;background:rgba(129,158,213,.09);border:1px solid rgba(129,158,213,.15)}
+.aqt-module-card>strong{font-size:15px;line-height:1.3;color:#f2f6ff}
+.aqt-module-desc{font-size:10px;line-height:1.55;color:#9aacc8;max-width:310px}
+.aqt-module-open{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:auto;padding-top:9px;border-top:1px solid rgba(135,164,216,.13);font-size:8px;font-weight:950;letter-spacing:.12em;color:#b8c9e4}
+.aqt-module-open b{font-size:16px;color:#fff}
+.aqt-module-card.tone-cyan{border-top:3px solid #48dce5;background:radial-gradient(ellipse at 100% 0%,rgba(72,220,229,.13),transparent 55%),linear-gradient(145deg,#122d3b,#0d192d)}
+.aqt-module-card.tone-cyan .aqt-module-icon{color:#69e7ed;background:rgba(72,220,229,.13)}
+.aqt-module-card.tone-violet{border-top:3px solid #b28aff;background:radial-gradient(ellipse at 100% 0%,rgba(178,138,255,.15),transparent 55%),linear-gradient(145deg,#2a2145,#15182e)}
+.aqt-module-card.tone-violet .aqt-module-icon{color:#c6a7ff;background:rgba(178,138,255,.13)}
+.aqt-module-card.tone-blue{border-top:3px solid #7398ff;background:radial-gradient(ellipse at 100% 0%,rgba(115,152,255,.15),transparent 55%),linear-gradient(145deg,#1a2b4b,#101a30)}
+.aqt-module-card.tone-blue .aqt-module-icon{color:#91adff;background:rgba(115,152,255,.13)}
+.aqt-module-card.tone-pink{border-top:3px solid #f28acb;background:radial-gradient(ellipse at 100% 0%,rgba(242,138,203,.13),transparent 55%),linear-gradient(145deg,#40243e,#1c192e)}
+.aqt-module-card.tone-pink .aqt-module-icon{color:#ffa9df;background:rgba(242,138,203,.13)}
+.aqt-module-card.tone-green{border-top:3px solid #62e3b5;background:radial-gradient(ellipse at 100% 0%,rgba(98,227,181,.13),transparent 55%),linear-gradient(145deg,#163b39,#102229)}
+.aqt-module-card.tone-green .aqt-module-icon{color:#83f0c7;background:rgba(98,227,181,.13)}
+.aqt-module-card.tone-amber{border-top:3px solid #ffc36f;background:radial-gradient(ellipse at 100% 0%,rgba(255,195,111,.14),transparent 55%),linear-gradient(145deg,#443426,#211d2c)}
+.aqt-module-card.tone-amber .aqt-module-icon{color:#ffd18f;background:rgba(255,195,111,.13)}
+.aqt-module-toolbar{display:flex;align-items:center;gap:15px;margin:2px 0 22px;padding:0 0 14px;border-bottom:1px solid rgba(130,160,215,.18)}
+.aqt-back-dashboard{display:inline-flex;align-items:center;gap:7px;padding:9px 12px;border:1px solid rgba(123,159,220,.25);border-radius:10px;background:rgba(78,109,169,.13);color:#dce8ff;font-size:10px;font-weight:850;box-shadow:none}
+.aqt-back-dashboard:hover{background:rgba(83,128,209,.25)}
+.aqt-module-title{display:flex;flex-direction:column;gap:3px}
+.aqt-module-title span{font-size:8px;letter-spacing:.15em;font-weight:900;color:#84dfe6}
+.aqt-module-title strong{font-size:16px;color:#eff4ff}
+.aqt-module-view>h2:first-of-type{margin-top:0}
+.aqt-module-view{min-width:0;animation:aqtModuleIn .2s ease}
+@keyframes aqtModuleIn{from{opacity:.45;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:900px){.aqt-module-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.aqt-main{padding-top:17px}}
+@media(max-width:560px){
+ .aqt-main{padding:13px 12px 48px}
+ .aqt-home-view>.hero{padding:18px 15px}
+ .aqt-home-view>#overviewKpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .aqt-home-view>#overviewKpis>.card{padding:10px;min-height:74px}
+ .aqt-home-view>#overviewKpis>.card:nth-child(n+5){display:none}
+ .aqt-home-heading{align-items:flex-start;flex-direction:column}
+ .aqt-home-heading h2{font-size:20px}
+ .aqt-module-grid{grid-template-columns:1fr;gap:10px}
+ .aqt-module-card{min-height:145px;padding:15px}
+ .aqt-module-toolbar{align-items:flex-start}
+ .aqt-module-title strong{font-size:14px}
+}
+
 </style>
 </head>
 <body>
@@ -2434,6 +2502,101 @@ document.getElementById("exportStrategyDiscovery")?.addEventListener("click",()=
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",bootAQTInterface,{once:true});
  else bootAQTInterface();
+})();
+
+</script>
+<script>
+
+/* AQT SIMPLE HOME + MODULE CARDS V1 */
+(function(){
+ const modules=[
+  {id:"market-dashboard",title:"Market Dashboard",desc:"Choose markets, symbols and inspect historical charts.",icon:"◈",tone:"cyan",tag:"MARKETS"},
+  {id:"research-center",title:"AI Research Center",desc:"News, events, sentiment and cross-market research tools.",icon:"✧",tone:"violet",tag:"RESEARCH"},
+  {id:"performance-center",title:"Performance & Results",desc:"Review backtests, portfolio performance and risk reports.",icon:"▤",tone:"blue",tag:"ANALYTICS"},
+  {id:"strategy-lab",title:"Strategy Lab",desc:"Run historical strategy tests and compare candidates.",icon:"⌁",tone:"pink",tag:"BACKTEST"},
+  {id:"forward-tracker",title:"Forward Demo Bot",desc:"Track ATR breakout signals in a demo workflow.",icon:"↗",tone:"green",tag:"DEMO BOT"},
+  {id:"paper-terminal",title:"Paper Trading",desc:"Manage virtual positions, stops, targets and risk limits.",icon:"◎",tone:"amber",tag:"PAPER ONLY"}
+ ];
+ function initSimpleHome(){
+  const main=document.querySelector("main");
+  if(!main||main.dataset.simpleHomeReady)return;
+  const headings=modules.map(m=>document.getElementById(m.id));
+  if(headings.some(h=>!h||h.parentElement!==main))return;
+  main.dataset.simpleHomeReady="1";
+  const sidebar=document.querySelector(".aqt-sidebar");
+  if(sidebar)sidebar.remove();
+  const shell=document.querySelector(".aqt-shell");
+  if(shell)shell.style.gridTemplateColumns="minmax(0,1fr)";
+  const status=main.querySelector(":scope > .status");
+  const hero=main.querySelector(":scope > .hero");
+  const kpis=main.querySelector(":scope > #overviewKpis");
+  const release=main.querySelector(":scope > #release-scope");
+  const originalNodes=Array.from(main.childNodes);
+  const headingIndexes=headings.map(h=>originalNodes.indexOf(h));
+  const moduleArea=document.createElement("div");
+  moduleArea.className="aqt-module-area";
+  const home=document.createElement("section");
+  home.className="aqt-home-view";
+  home.id="aqt-home";
+  if(hero)home.appendChild(hero);
+  if(kpis)home.appendChild(kpis);
+  const homeTitle=document.createElement("div");
+  homeTitle.className="aqt-home-heading";
+  homeTitle.innerHTML='<div><span>YOUR WORKSPACE</span><h2>Choose a workspace</h2><p>All tools are organized inside these cards. Open only what you need.</p></div><span class="aqt-home-live">● DEMO MODE</span>';
+  const cards=document.createElement("div");
+  cards.className="aqt-module-grid";
+  modules.forEach(m=>{
+   const card=document.createElement("button");
+   card.type="button";card.className="aqt-module-card tone-"+m.tone;
+   card.setAttribute("aria-label","Open "+m.title);
+   card.innerHTML='<span class="aqt-module-card-top"><span class="aqt-module-icon">'+m.icon+'</span><span class="aqt-module-tag">'+m.tag+'</span></span><strong>'+m.title+'</strong><span class="aqt-module-desc">'+m.desc+'</span><span class="aqt-module-open">OPEN WORKSPACE <b>→</b></span>';
+   card.addEventListener("click",()=>openModule(m.id));
+   cards.appendChild(card);
+  });
+  home.append(homeTitle,cards);
+  const moduleViews={};
+  modules.forEach((m,index)=>{
+   const view=document.createElement("section");
+   view.className="aqt-module-view";view.dataset.module=m.id;view.hidden=true;
+   const toolbar=document.createElement("div");toolbar.className="aqt-module-toolbar";
+   const back=document.createElement("button");back.type="button";back.className="aqt-back-dashboard";back.innerHTML="← <span>Dashboard</span>";
+   back.addEventListener("click",showHome);
+   const title=document.createElement("div");title.className="aqt-module-title";title.innerHTML='<span>'+m.tag+'</span><strong>'+m.title+'</strong>';
+   toolbar.append(back,title);
+   view.appendChild(toolbar);
+   const start=headingIndexes[index];
+   const end=index+1<headingIndexes.length?headingIndexes[index+1]:originalNodes.length;
+   originalNodes.slice(start,end).forEach(node=>view.appendChild(node));
+   moduleViews[m.id]=view;
+   moduleArea.appendChild(view);
+  });
+  if(release)moduleViews["market-dashboard"].insertBefore(release,moduleViews["market-dashboard"].children[1]||null);
+  const firstHeading=main.querySelector("#"+modules[0].id);
+  main.insertBefore(home,firstHeading);
+  main.insertBefore(moduleArea,firstHeading);
+  if(status)status.classList.add("aqt-status-compact");
+  function openModule(id){
+   home.hidden=true;
+   Object.values(moduleViews).forEach(v=>v.hidden=true);
+   moduleViews[id].hidden=false;
+   window.scrollTo({top:0,behavior:"smooth"});
+   history.replaceState(null,"","#"+id);
+  }
+  function showHome(){
+   Object.values(moduleViews).forEach(v=>v.hidden=true);
+   home.hidden=false;
+   history.replaceState(null,"",location.pathname+location.search);
+   window.scrollTo({top:0,behavior:"smooth"});
+  }
+  window.aqtOpenModule=openModule;window.aqtShowDashboard=showHome;
+  window.addEventListener("hashchange",()=>{
+   const id=location.hash.slice(1);
+   if(moduleViews[id])openModule(id);
+  });
+  if(modules.some(m=>m.id===location.hash.slice(1)))openModule(location.hash.slice(1));
+ }
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",initSimpleHome,{once:true});
+ else initSimpleHome();
 })();
 
 </script>
