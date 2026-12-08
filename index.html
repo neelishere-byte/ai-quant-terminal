@@ -363,6 +363,13 @@ th{color:var(--mint);font-weight:750;background:#101a2b}
   <p class="muted">Same heuristic regime labels across Gold, Silver, Crude, NIFTY 50 and Bitcoin. Compares forward 5-session returns by regime; overlapping observations are not independent and this is not a trading signal.</p>
   <div class="row" style="gap:8px;flex-wrap:wrap"><button id="runCrossMarketRegime" type="button">Run Cross-Market Regime Analysis</button><button id="exportCrossMarketRegime" type="button">Export Regime CSV</button></div>
   <div id="crossMarketRegimeResults"></div>
+<div class="card" style="margin-top:18px">
+ <h3>AI Strategy Intelligence · Expanding Walk-Forward</h3>
+ <p class="muted">Market-wise strategy selection uses training data only, then tests the selected fixed rules on the next unseen chronological window. 0.25% risk, 0.05% cost per side, long-only generic units. No live trading.</p>
+ <button id="runAIStrategyWalkForward" type="button">Run AI Strategy Walk-Forward</button>
+ <button id="exportAIStrategyWalkForward" type="button">Export Results CSV</button>
+ <div id="aiStrategyWalkForwardResults"></div>
+</div>
 
   <div id="btStatus" class="status">CSV upload backtest: waiting for a CSV file. Other strategy tests report in their own result panels above.</div>
   <div id="btResults" class="grid"></div>
@@ -1440,6 +1447,8 @@ function runMultiMarketBacktest(){
 }
 document.getElementById("runMultiMarketBacktest")?.addEventListener("click",runMultiMarketBacktest);
 
+document.getElementById("runAIStrategyWalkForward")?.addEventListener("click",runAIStrategyWalkForward);
+document.getElementById("exportAIStrategyWalkForward")?.addEventListener("click",exportAIStrategyWalkForward);
 document.getElementById("runCrossMarketRegime")?.addEventListener("click",runCrossMarketRegime);
 document.getElementById("exportCrossMarketRegime")?.addEventListener("click",()=>{
  const rows=window.latestCrossMarketRegime||[];
@@ -1449,6 +1458,85 @@ document.getElementById("exportCrossMarketRegime")?.addEventListener("click",()=
  const csv=[cols.join(","),...rows.map(r=>cols.map(k=>cell(r[k])).join(","))].join("\\r\\n");
  const url=URL.createObjectURL(new Blob(["\\uFEFF"+csv],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=url;a.download="cross-market-regime-analysis.csv";a.click();URL.revokeObjectURL(url);
 });
+
+function runAIStrategyWalkForward(){
+ const out=document.getElementById("aiStrategyWalkForwardResults"),markets=dashboardMarketData||{};
+ const keys=["gold_futures","silver","crude_oil","nifty50","bitcoin"];
+ const labels={gold_futures:"Gold Futures",silver:"Silver",crude_oil:"Crude Oil",nifty50:"NIFTY 50",bitcoin:"Bitcoin"};
+ const candidates=["BREAKOUT","TREND","MEAN_REVERSION"],rows=[];
+ const ema=(a,n,i)=>{if(i<n-1)return NaN;let v=a[i-n+1];for(let k=i-n+2;k<=i;k++)v=v*(2/(n+1))+a[k]*(2/(n+1));return v;};
+ function metrics(d,start,end,strategy){
+  let equity=10000,peak=equity,dd=0,pos=null,trades=[];
+  const closes=d.map(x=>x.close);
+  for(let i=55;i<=end;i++){
+   const b=d[i],prev=d[i-1];
+   let tr=0;for(let k=i-14;k<=i-1;k++){const p=d[k-1].close;tr+=Math.max(d[k].high-d[k].low,Math.abs(d[k].high-p),Math.abs(d[k].low-p));}
+   const atr=tr/14;
+   if(i>=start&&pos){
+    let exit=null,reason="";
+    if(b.low<=pos.sl){exit=pos.sl;reason="SL";}
+    else if(b.high>=pos.tp){exit=pos.tp;reason="TP";}
+    else if(i-pos.entryIndex>=40){exit=b.close;reason="TIME";}
+    if(exit!==null){
+     const gross=(exit-pos.entry)*pos.qty,fees=.0005*pos.qty*(pos.entry+exit),pnl=gross-fees;
+     equity+=pnl;trades.push(pnl);pos=null;peak=Math.max(peak,equity);dd=Math.min(dd,(equity/peak-1)*100);
+    }
+   }
+   if(i>=start&&!pos&&i<end&&atr>0){
+    let signal=false;
+    if(strategy==="BREAKOUT"){let hi=-Infinity;for(let k=i-21;k<i-1;k++)hi=Math.max(hi,d[k].high);signal=prev.close>hi;}
+    if(strategy==="TREND")signal=ema(closes,20,i-1)>ema(closes,50,i-1)&&prev.close>closes[i-2];
+    if(strategy==="MEAN_REVERSION"){
+     let up=0,down=0;for(let k=i-14;k<i;k++){const ch=closes[k]-closes[k-1];if(ch>0)up+=ch;else down-=ch;}
+     const rsi=down===0?100:100-100/(1+up/Math.max(down,1e-12));
+     signal=rsi<30&&prev.close<ema(closes,20,i-1);
+    }
+    if(signal){
+     const entry=b.open,sl=entry-2*atr,qty=(equity*.0025)/(entry-sl);
+     if(qty>0&&Number.isFinite(qty))pos={entry,sl,tp:entry+3*(entry-sl),qty,entryIndex:i};
+    }
+   }
+  }
+  if(pos){const exit=d[end].close,pnl=(exit-pos.entry)*pos.qty-.0005*pos.qty*(pos.entry+exit);equity+=pnl;trades.push(pnl);peak=Math.max(peak,equity);dd=Math.min(dd,(equity/peak-1)*100);}
+  const wins=trades.filter(x=>x>0),loss=trades.filter(x=>x<=0),gp=wins.reduce((a,b)=>a+b,0),gl=-loss.reduce((a,b)=>a+b,0);
+  return {ret:(equity/10000-1)*100,trades:trades.length,win:trades.length?wins.length/trades.length*100:0,pf:gl?gp/gl:(gp?99:0),dd};
+ }
+ for(const key of keys){
+  const raw=markets[key]?.candles;if(!Array.isArray(raw))continue;
+  const d=raw.map(x=>({date:x.date,open:+x.open,high:+x.high,low:+x.low,close:+x.close})).filter(x=>x.date&&[x.open,x.high,x.low,x.close].every(Number.isFinite)&&x.close>0);
+  if(d.length<900)continue;
+  const dates=d.map(x=>String(x.date)),first=dates.findIndex(x=>x>="2021-01-01");
+  if(first<100)continue;
+  const windows=[];let cursor=first;
+  while(cursor<d.length-30){let end=cursor;while(end+1<d.length&&dates[end+1].slice(0,4)===dates[cursor].slice(0,4))end++;if(end-cursor>=80)windows.push({start:cursor,end});cursor=end+1;}
+  const chosen=[];
+  for(const w of windows){
+   if(w.start<first||w.start-55<250)continue;
+   let best=null;
+   for(const c of candidates){
+    const r=metrics(d,55,w.start-1,c);
+    if(r.trades<5)continue;
+    const score=r.ret-.7*Math.abs(r.dd)+Math.min(r.pf,4)*.1;
+    if(!best||score>best.score)best={strategy:c,score,train:r};
+   }
+   const test=best?metrics(d,w.start,w.end,best.strategy):null;
+   chosen.push({market:labels[key],ticker:markets[key]?.ticker||key,period:dates[w.start]+" → "+dates[w.end],strategy:best?.strategy||"NO TRADE",trainTrades:best?.train.trades||0,test});
+  }
+  rows.push(...chosen);
+ }
+ window.latestAIStrategyWalkForward=rows;
+ const fmt=x=>Number.isFinite(x)?x.toFixed(2):"—";
+ const totalTrades=rows.reduce((a,r)=>a+(r.test?.trades||0),0),aggregate=rows.filter(r=>r.test);
+ out.innerHTML=rows.length?'<p><b>Walk-forward test windows: '+aggregate.length+' | OOS trades: '+totalTrades+'</b></p><div class="grid">'+['Markets tested: '+new Set(rows.map(r=>r.market)).size,'OOS windows: '+aggregate.length,'OOS trades: '+totalTrades,'Evidence: '+(totalTrades>=30?'Minimum sample met':'INSUFFICIENT SAMPLE')].map(x=>'<div class="metric-card"><b>'+x+'</b></div>').join('')+'</div><div style="overflow:auto"><table><tr><th>Market</th><th>OOS Window</th><th>Selected on Train</th><th>Train Trades</th><th>OOS Return</th><th>OOS Trades</th><th>Win %</th><th>PF</th><th>Max DD</th><th>Status</th></tr>'+rows.map(r=>'<tr><td>'+r.market+'</td><td>'+r.period+'</td><td>'+r.strategy+'</td><td>'+r.trainTrades+'</td><td>'+fmt(r.test?.ret)+'%</td><td>'+ (r.test?.trades??0)+'</td><td>'+fmt(r.test?.win)+'%</td><td>'+fmt(r.test?.pf)+'</td><td>'+fmt(r.test?.dd)+'%</td><td>'+ (r.test?(r.test.trades>=5?'TESTED':'LOW SAMPLE'):'NO ELIGIBLE TRAINER')+'</td></tr>').join('')+'</table></div><p class="muted">Selection score = training return − 0.7 × absolute training drawdown + capped PF bonus. Minimum 5 training trades per candidate. Results aggregate across windows; fewer than 30 OOS trades is not enough evidence to declare a reliable winner. This is research, not a live signal.</p>':'<p class="muted">Market datasets are not loaded or do not contain enough history.</p>';
+}
+function exportAIStrategyWalkForward(){
+ const rows=window.latestAIStrategyWalkForward||[];if(!rows.length)return;
+ const head=["market","ticker","oos_window","selected_strategy","training_trades","oos_return_pct","oos_trades","oos_win_rate_pct","oos_profit_factor","oos_max_drawdown_pct","status"];
+ const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+ const lines=[head.join(","),...rows.map(r=>[r.market,r.ticker,r.period,r.strategy,r.trainTrades,r.test?.ret,r.test?.trades,r.test?.win,r.test?.pf,r.test?.dd,r.test?(r.test.trades>=5?"TESTED":"LOW SAMPLE"):"NO ELIGIBLE TRAINER"].map(q).join(","))];
+ const blob=new Blob([lines.join("\n")],{type:"text/csv"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="ai-strategy-walk-forward.csv";a.click();URL.revokeObjectURL(url);
+}
+
 function runCrossMarketRegime(){
  const out=document.getElementById("crossMarketRegimeResults"),markets=dashboardMarketData||{};
  const keys=["gold_futures","silver","crude_oil","nifty50","bitcoin"];
