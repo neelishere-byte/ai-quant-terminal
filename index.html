@@ -1346,7 +1346,7 @@ function runAdaptiveBreakoutV1(){
  for(let i=14;i<n;i++){let ts=0,ps=0,ms=0;for(let j=i-13;j<=i;j++){ts+=tr[j];ps+=pdm[j];ms+=mdm[j];}atr[i]=ts/14;const p=ts?100*ps/ts:0,m=ts?100*ms/ts:0;dx[i]=p+m?100*Math.abs(p-m)/(p+m):0;}
  for(let i=27;i<n;i++){let sum=0,c=0;for(let j=i-13;j<=i;j++)if(Number.isFinite(dx[j])){sum+=dx[j];c++;}if(c===14)adx[i]=sum/c;}
  let equity=cap0,peak=cap0,maxDD=0,pos=null,trades=[],equityCurve=[],cooldown=0,lossStreak=0,blockedDaily=0,signals=0,partialCount=0,dayStartEquity=cap0,dayRealized=0,lastDate="";
- const closePosition=(price,qty,reason,date)=>{const gross=(price-pos.entry)*qty,fees=cost*qty*(pos.entry+price),pnl=gross-fees;equity+=pnl;dayRealized+=pnl;pos.remaining-=qty;pos.realized+=pnl;if(pos.remaining<1e-10){trades.push({entryDate:pos.date,exitDate:date,entry:pos.entry,exit:price,qty:pos.qty,pnl:pos.realized,reason:reason,partial:pos.partial?"yes":"no"});if(pos.realized<0)lossStreak++;else lossStreak=0;if(lossStreak>=3){cooldown=5;lossStreak=0;}pos=null;}return pnl;};
+ const closePosition=(price,qty,reason,date)=>{const gross=(price-pos.entry)*qty,exitFee=cost*qty*price,pnl=gross-exitFee;equity+=pnl;dayRealized+=pnl;pos.remaining-=qty;pos.realized+=pnl;if(pos.remaining<1e-10){trades.push({entryDate:pos.date,exitDate:date,entry:pos.entry,exit:price,qty:pos.qty,pnl:pos.realized,rMultiple:pos.riskBudget>0?pos.realized/pos.riskBudget:0,reason:reason,partial:pos.partial?"yes":"no"});if(pos.realized<0)lossStreak++;else lossStreak=0;if(lossStreak>=3){cooldown=5;lossStreak=0;}pos=null;}return pnl;};
  for(let i=201;i<n;i++){
   const bar=d[i],prev=d[i-1],a=atr[i-1];
   if(bar.date!==lastDate){lastDate=bar.date;dayStartEquity=equity;dayRealized=0;}
@@ -1374,7 +1374,7 @@ function runAdaptiveBreakoutV1(){
    const regime=adx[i-1]>=20;
    const breakout=prev.close>top;
    if(breakout&&trend&&regime&&rangeExpansion){signals++;const entry=bar.open,stop=entry-2*a,unitRisk=entry-stop;
-    if(Number.isFinite(unitRisk)&&unitRisk>0){const riskCash=equity*riskPct,qty=Math.min(riskCash/unitRisk,equity/entry);if(qty>0&&Number.isFinite(qty)){const entryFee=cost*qty*entry;equity-=entryFee;dayRealized-=entryFee;pos={entry,stop,initialRisk:unitRisk,qty,remaining:qty,realized:-entryFee,date:bar.date,entryIndex:i,highest:bar.high,partial:false};}}
+    if(Number.isFinite(unitRisk)&&unitRisk>0){const riskCash=equity*riskPct,qty=Math.min(riskCash/unitRisk,equity/entry);if(qty>0&&Number.isFinite(qty)){const entryFee=cost*qty*entry;equity-=entryFee;dayRealized-=entryFee;pos={entry,stop,initialRisk:unitRisk,qty,remaining:qty,realized:-entryFee,riskBudget:riskCash,date:bar.date,entryIndex:i,highest:bar.high,partial:false};}}
    }
   }
  }
