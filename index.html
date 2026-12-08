@@ -1703,7 +1703,8 @@ function runAllResearchSuite(){
  try{
   for(const [name,fn] of tasks){fn();done.push(name);}
   if(document.getElementById("eventCalendarCsv")?.value.trim()){runEventStudy();done.push("User-supplied event study");}
-  buildExecutiveResearchReport();\n  status.textContent="Completed "+done.length+" modules + consolidated executive report: "+done.join(" · ")+". Review results and export CSV.";
+  buildExecutiveResearchReport();
+  status.textContent="Completed "+done.length+" modules + consolidated executive report: "+done.join(" · ")+". Review results and export CSV.";
  }catch(err){status.textContent="Stopped after "+done.length+" modules. Error: "+String(err?.message||err);}
 }
 
