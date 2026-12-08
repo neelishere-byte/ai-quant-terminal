@@ -1384,7 +1384,7 @@ function runAdaptiveBreakoutV1(options={}){
    const regime=adx[i-1]>=minAdx;
    const breakout=prev.close>top;
    if(breakout&&trend&&regime&&rangeExpansion){signals++;const entry=bar.open,stop=entry-stopAtr*a,unitRisk=entry-stop;
-    if(Number.isFinite(unitRisk)&&unitRisk>0){const riskCash=equity*riskPct,qty=Math.min(riskCash/unitRisk,equity/entry);if(qty>0&&Number.isFinite(qty)){const entryFee=cost*qty*entry;equity-=entryFee;dayRealized-=entryFee;pos={entry,stop,initialRisk:unitRisk,qty,remaining:qty,realized:-entryFee,riskBudget:riskCash,date:bar.date,entryIndex:i,highest:bar.high,partial:false};if(bar.low<=stop){closePosition(stop,pos.remaining,"Entry-bar stop (conservative)",bar.date);}else if(pos&&bar.high>=entry+2*unitRisk&&bar.low>entry){closePosition(entry+2*unitRisk,qty*0.5,"Entry-bar 2R partial",bar.date);if(pos){pos.partial=true;pos.stop=Math.max(pos.stop,entry);partialCount++;}}}}
+    if(Number.isFinite(unitRisk)&&unitRisk>0){const riskCash=equity*riskPct,qty=Math.min(riskCash/unitRisk,equity/entry);if(qty>0&&Number.isFinite(qty)){const entryFee=cost*qty*entry;equity-=entryFee;dayRealized-=entryFee;pos={entry,stop,initialRisk:unitRisk,qty,remaining:qty,realized:-entryFee,riskBudget:riskCash,date:bar.date,entryIndex:i,highest:bar.high,partial:false};if(bar.low<=stop){closePosition(stop,pos.remaining,"Entry-bar stop (conservative)",bar.date);}else if(pos&&bar.high>=entry+partialR*unitRisk&&bar.low>entry){closePosition(entry+2*unitRisk,qty*0.5,"Entry-bar 2R partial",bar.date);if(pos){pos.partial=true;pos.stop=Math.max(pos.stop,entry);partialCount++;}}}}
    }
   }
  }
