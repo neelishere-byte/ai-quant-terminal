@@ -649,3 +649,44 @@ function initSentimentOOSAudit(){
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(initSentimentOOSAudit,3600));else setTimeout(initSentimentOOSAudit,3600);
 })();
+
+
+(function(){
+function initSentimentStats(){
+ if(document.getElementById("sentimentStatsAudit"))return;
+ const anchor=document.getElementById("sentimentOOSAudit");if(!anchor)return;
+ const p=document.createElement("section");p.id="sentimentStatsAudit";p.className="panel";
+ p.style.cssText="margin:16px 0 24px;padding:20px;border:1px solid var(--border,#334155);border-radius:16px;background:var(--card,rgba(15,23,42,.55))";
+ p.innerHTML='<h2 style="margin:0 0 6px">Sentiment · Statistical Significance & Cost Stress</h2><p class="muted">Checks whether the chronological OOS sentiment association is stronger than shuffled labels and whether simple transaction-cost assumptions erase the observed edge.</p><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end"><label>Cost per side (bps)<input id="ssaCost" type="number" min="0" max="100" step="1" value="5"></label><label>Permutation runs<select id="ssaRuns"><option>500</option><option selected>1000</option><option>2000</option></select></label><button id="ssaRun" type="button">Run Statistical Audit</button><button id="ssaExport" type="button" class="secondary">Export Cost Stress CSV</button></div><div id="ssaSummary" class="muted" style="margin-top:12px">Run the chronological OOS audit above first, then run this test.</div><div id="ssaTable" style="overflow:auto;margin-top:12px"></div><p class="muted">Permutation test is exploratory and assumes exchangeability of session labels; serial dependence, overlapping forward-return windows, event clustering and data snooping can invalidate naive p-values. Costs are a simplified percentage of price per side, not broker-specific execution costs. No result guarantees future performance.</p>';
+ anchor.insertAdjacentElement("afterend",p);
+ const $=id=>document.getElementById(id);let rowsOut=null;
+ function score(s){const t=s.toLowerCase();const pos=["rise","rises","gain","gains","surge","bullish","strong","growth","rebound","rally","higher","easing","cooling","beat","upgrade","inflow"];const neg=["fall","falls","drop","drops","decline","bearish","weak","crash","risk","fear","war","conflict","sanction","inflation","hawkish","loss","lower","recession","default","selloff"];let v=0;pos.forEach(w=>v+=(t.match(new RegExp("\\b"+w+"\\b","g"))||[]).length);neg.forEach(w=>v-=(t.match(new RegExp("\\b"+w+"\\b","g"))||[]).length);return Math.sign(v)}
+ function headlineRows(){const text=document.getElementById("nsrHeadlines")?.value||"";return text.split(/\r?\n/).map(line=>{const i=line.indexOf(",");return i<0?null:{date:line.slice(0,i).trim(),headline:line.slice(i+1).trim()}}).filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&x.headline)}
+ function run(){try{
+  const key=document.getElementById("nsrMarket")?.value||"gold_futures",h=+(document.getElementById("nsrHorizon")?.value||5),share=+(document.getElementById("soaTrain")?.value||70),cost=+$("ssaCost").value,runs=+$("ssaRuns").value;
+  if(!(cost>=0&&cost<=100))throw Error("Cost 0–100 bps per side ke beech hona chahiye.");
+  const candles=dashboardMarketData?.[key]?.candles;if(!Array.isArray(candles))throw Error("Historical market data unavailable.");
+  const px=candles.map(x=>({date:String(x.date||"").slice(0,10),close:+x.close})).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&x.close>0&&Number.isFinite(x.close)).sort((a,b)=>a.date.localeCompare(b.date));
+  const grouped=new Map();headlineRows().forEach(x=>{const i=px.findIndex(y=>y.date>=x.date);if(i<=0||i+h>=px.length)return;const session=px[i].date,a=grouped.get(session)||{session,score:0,ret:0,n:0};a.score+=score(x.headline);a.ret+=(px[i+h].close/px[i-1].close-1)*100;a.n++;grouped.set(session,a)});
+  const all=[...grouped.values()].map(x=>({...x,score:Math.sign(x.score),ret:x.ret/x.n})).sort((a,b)=>a.session.localeCompare(b.session));
+  if(all.length<20)throw Error("At least 20 unique matched sessions required.");
+  const cut=Math.floor(all.length*share/100),train=all.slice(0,cut),test=all.slice(cut);if(train.length<10||test.length<10)throw Error("Train/test minimum 10 sessions each required.");
+  const mean=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:0;
+  const pm=train.filter(x=>x.score>0),nm=train.filter(x=>x.score<0),useP=pm.length>=3&&mean(pm.map(x=>x.ret))>0,useN=nm.length>=3&&mean(nm.map(x=>x.ret))<0;
+  const eligible=test.filter(x=>(x.score>0&&useP)||(x.score<0&&useN)).map(x=>({...x,signed:x.ret*x.score}));
+  if(eligible.length<10)throw Error("OOS mein 10 se kam qualifying signals. Statistical test meaningful nahi hoga.");
+  const observed=mean(eligible.map(x=>x.signed)),bps=cost/100,net=observed-2*bps;
+  let seed=20261208;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+  let exceed=0;const scores=eligible.map(x=>x.score),rets=eligible.map(x=>x.ret);
+  for(let k=0;k<runs;k++){const shuffled=scores.slice();for(let i=shuffled.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]]}const m=mean(shuffled.map((s,i)=>rets[i]*s));if(m>=observed-1e-12)exceed++}
+  const pval=(exceed+1)/(runs+1);
+  const scenarios=[0,5,10,20,30].map(c=>{const n=observed-2*(c/100);return {cost:c,avg:n,comp:eligible.reduce((v,x)=>v*(1+(x.signed-2*(c/100))/100),1)-1}});
+  $("ssaSummary").innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px">'+[['OOS signals',eligible.length],['Gross avg signed return',observed.toFixed(4)+'%'],['Net avg at selected cost',net.toFixed(4)+'%'],['Permutation p-value',pval.toFixed(4)],['Shuffled tests',runs],['Training direction','Long '+(useP?'ON':'OFF')+' / Short '+(useN?'ON':'OFF')]].map(x=>'<div class="card"><small>'+x[0]+'</small><h3 style="font-size:1rem">'+x[1]+'</h3></div>').join("")+'</div><p>'+(pval<=0.05?"Exploratory permutation result is below 0.05; this is not proof of predictive edge.":"No strong evidence against the shuffled-label null at the 0.05 threshold.")+' Selected cost '+cost+' bps per side; round-trip simplified cost '+(2*cost)+' bps.</p>';
+  $("ssaTable").innerHTML='<table style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:left;padding:7px">Cost / side</th><th style="text-align:right;padding:7px">Avg net / signal</th><th style="text-align:right;padding:7px">Compounded net return</th></tr></thead><tbody>'+scenarios.map(x=>'<tr><td style="padding:7px">'+x.cost+' bps</td><td style="padding:7px;text-align:right">'+x.avg.toFixed(4)+'%</td><td style="padding:7px;text-align:right">'+(x.comp*100).toFixed(2)+'%</td></tr>').join("")+'</tbody></table>';
+  rowsOut={key,h,share,cost,runs,eligible,observed,pval,scenarios};
+ }catch(e){$("ssaSummary").textContent=e.message||String(e);$("ssaTable").innerHTML="";rowsOut=null}}
+ $("ssaRun").addEventListener("click",run);
+ $("ssaExport").addEventListener("click",()=>{if(!rowsOut)run();if(!rowsOut)return;const a=rowsOut,lines=[["market","horizon","training_share","cost_per_side_bps","permutation_runs","permutation_p_value","session","raw_forward_return_pct","signal","gross_signed_return_pct"],...a.eligible.map(x=>[a.key,a.h,a.share,a.cost,a.runs,a.pval.toFixed(5),x.session,x.ret.toFixed(5),x.score>0?"Long":"Short",x.signed.toFixed(5)])];const csv=lines.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");const u=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=u;link.download="sentiment-significance-cost-audit.csv";link.click();URL.revokeObjectURL(u)});
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(initSentimentStats,3900));else setTimeout(initSentimentStats,3900);
+})();
