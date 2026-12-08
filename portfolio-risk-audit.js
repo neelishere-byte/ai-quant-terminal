@@ -607,3 +607,45 @@ function initNewsSentimentResearch(){
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(initNewsSentimentResearch,3300));else setTimeout(initNewsSentimentResearch,3300);
 })();
+
+(function(){
+function initSentimentOOSAudit(){
+ if(document.getElementById("sentimentOOSAudit"))return;
+ const anchor=document.getElementById("newsSentimentResearch");if(!anchor)return;
+ const p=document.createElement("section");p.id="sentimentOOSAudit";p.className="panel";
+ p.style.cssText="margin:16px 0 24px;padding:20px;border:1px solid var(--border,#334155);border-radius:16px;background:var(--card,rgba(15,23,42,.55))";
+ p.innerHTML='<h2 style="margin:0 0 6px">Sentiment Strategy · Chronological OOS Audit</h2><p class="muted">Uses the dated headlines above and a strict chronological train/test split. The training period selects which sentiment directions qualify; only later observations are scored out of sample. No parameter tuning on the test segment.</p><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end"><label>Training share (%)<input id="soaTrain" type="number" min="50" max="85" step="5" value="70"></label><button type="button" id="soaRun">Run OOS Audit</button><button type="button" class="secondary" id="soaExport">Export OOS CSV</button></div><div id="soaSummary" class="muted" style="margin-top:12px">Add headlines in the News Sentiment panel above, then run the audit.</div><div id="soaTable" style="overflow:auto;margin-top:12px"></div><p class="muted" style="margin-top:10px">Research guardrails: headlines are mapped to the first market session on or after their date; forward returns begin from the prior close. Duplicate headlines mapped to the same session are collapsed to one session-level average score. A minimum of 10 training observations and 10 test observations is required before reporting strategy metrics. This is an exploratory audit, not proof of predictive edge.</p>';
+ anchor.insertAdjacentElement("afterend",p);
+ const $=id=>document.getElementById(id);let audit=null;
+ function parse(){const area=document.getElementById("nsrHeadlines");if(!area)throw Error("News Sentiment panel not found.");const hs=area.value.split(/\r?\n/).map(line=>{const i=line.indexOf(",");return i<0?null:{date:line.slice(0,i).trim(),headline:line.slice(i+1).trim()}}).filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&x.headline);if(!hs.length)throw Error("Dated headlines add karein in the panel above.");return hs}
+ function sentiment(s){const t=s.toLowerCase();const pos=["rise","rises","gain","gains","surge","bullish","strong","growth","rebound","rally","higher","easing","cooling","beat","upgrade","inflow"];const neg=["fall","falls","drop","drops","decline","bearish","weak","crash","risk","fear","war","conflict","sanction","inflation","hawkish","loss","lower","recession","default","selloff"];let n=0;pos.forEach(w=>{n+=(t.match(new RegExp("\\b"+w+"\\b","g"))||[]).length});neg.forEach(w=>{n-=(t.match(new RegExp("\\b"+w+"\\b","g"))||[]).length});return Math.sign(n)}
+ function run(){try{
+  const key=document.getElementById("nsrMarket")?.value||"gold_futures",horizon=+(document.getElementById("nsrHorizon")?.value||5),share=+ $("soaTrain").value;
+  if(!(share>=50&&share<=85))throw Error("Training share 50–85% ke beech rakhein.");
+  const candles=dashboardMarketData?.[key]?.candles;if(!Array.isArray(candles))throw Error("Selected market historical data unavailable.");
+  const prices=candles.map(x=>({date:String(x.date||"").slice(0,10),close:+x.close})).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&x.close>0&&Number.isFinite(x.close)).sort((a,b)=>a.date.localeCompare(b.date));
+  const mapped=[];parse().forEach(h=>{const i=prices.findIndex(x=>x.date>=h.date);if(i>0&&i+horizon<prices.length)mapped.push({date:h.date,session:prices[i].date,score:sentiment(h.headline),headline:h.headline,ret:(prices[i+horizon].close/prices[i-1].close-1)*100})});
+  const bySession=new Map();mapped.forEach(x=>{const a=bySession.get(x.session)||{session:x.session,score:0,ret:0,n:0,headlines:[]};a.score+=x.score;a.ret+=x.ret;a.n++;a.headlines.push(x.headline);bySession.set(x.session,a)});
+  const rows=[...bySession.values()].map(x=>({...x,score:Math.sign(x.score),ret:x.ret/x.n})).sort((a,b)=>a.session.localeCompare(b.session));
+  if(rows.length<20)throw Error("Sirf "+rows.length+" unique matched sessions. Train aur test ke liye kam-se-kam 20 chahiye.");
+  const cut=Math.floor(rows.length*share/100),train=rows.slice(0,cut),test=rows.slice(cut);
+  if(train.length<10||test.length<10)throw Error("Train aur test dono mein kam-se-kam 10 unique sessions chahiye.");
+  const avg=(a,fn)=>{const b=a.filter(fn);return b.length?b.reduce((s,x)=>s+x.ret,0)/b.length:0};
+  const posTrain=train.filter(x=>x.score>0),negTrain=train.filter(x=>x.score<0);
+  const posMean=posTrain.length?posTrain.reduce((s,x)=>s+x.ret,0)/posTrain.length:null,negMean=negTrain.length?negTrain.reduce((s,x)=>s+x.ret,0)/negTrain.length:null;
+  const usePos=posMean!==null&&posMean>0,useNeg=negMean!==null&&negMean<0;
+  const trades=test.filter(x=>(x.score>0&&usePos)||(x.score<0&&useNeg)).map(x=>({...x,side:x.score>0?"Long":"Short",signed:x.ret*x.score}));
+  const hit=trades.length?trades.filter(x=>x.signed>0).length/trades.length*100:0;
+  const mean=trades.length?trades.reduce((s,x)=>s+x.signed,0)/trades.length:0;
+  const compounded=trades.reduce((v,x)=>v*(1+x.signed/100),1)-1;
+  const baseline=test.reduce((s,x)=>s+x.ret,0)/test.length;
+  const enough=trades.length>=10;
+  $("soaSummary").innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px">'+[['Unique matched sessions',rows.length],['Train / test',train.length+" / "+test.length],['OOS signals',trades.length],['OOS directional hit',enough?hit.toFixed(1)+"%":"Insufficient sample"],['Avg OOS signed return',enough?mean.toFixed(3)+"%":"Insufficient sample"],['Compounded OOS return',enough?(compounded*100).toFixed(2)+"%":"Insufficient sample"],['Test market baseline',baseline.toFixed(3)+"%"]].map(x=>'<div class="card"><small>'+x[0]+'</small><h3 style="font-size:1rem">'+x[1]+'</h3></div>').join("")+'</div><p><b>Training rule:</b> positive sentiment is enabled only if its training average forward return is positive; negative sentiment only if its training average is negative. '+(enough?"OOS sample threshold met, but statistical significance and costs still need separate testing.":"Fewer than 10 qualifying OOS signals: do not interpret the return metrics as evidence of an edge.")+'</p>';
+  $("soaTable").innerHTML='<table style="width:100%;border-collapse:collapse;min-width:650px"><thead><tr><th style="text-align:left;padding:7px">OOS session</th><th style="text-align:left;padding:7px">Signal</th><th style="text-align:right;padding:7px">Headlines</th><th style="text-align:right;padding:7px">Raw return</th><th style="text-align:right;padding:7px">Signed return</th></tr></thead><tbody>'+test.map(x=>{const side=(x.score>0&&usePos)?"Long":(x.score<0&&useNeg)?"Short":"No trade";return '<tr><td style="padding:7px">'+x.session+'</td><td style="padding:7px">'+side+'</td><td style="padding:7px;text-align:right">'+x.n+'</td><td style="padding:7px;text-align:right">'+x.ret.toFixed(3)+'%</td><td style="padding:7px;text-align:right">'+(side==="No trade"?"—":(x.ret*x.score).toFixed(3)+"%")+'</td></tr>'}).join("")+'</tbody></table>';
+  audit={key,horizon,share,train,test,trades,usePos,useNeg,posMean,negMean,hit,mean,compounded,baseline};
+ }catch(e){$("soaSummary").textContent=e.message||String(e);$("soaTable").innerHTML="";audit=null}}
+ $("soaRun").addEventListener("click",run);
+ $("soaExport").addEventListener("click",()=>{if(!audit)run();if(!audit)return;const a=audit,lines=[["market","horizon","train_share","session","split","sentiment_score","headline_count","raw_return_pct","strategy_side","signed_return_pct"]];a.test.forEach(x=>{const side=x.score>0&&a.usePos?"Long":x.score<0&&a.useNeg?"Short":"No trade";lines.push([a.key,a.horizon,a.share,x.session,"OOS",x.score,x.n,x.ret.toFixed(5),side,side==="No trade"?"":(x.ret*x.score).toFixed(5)])});const csv=lines.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");const u=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=u;link.download="sentiment-chronological-oos-audit.csv";link.click();URL.revokeObjectURL(u)});
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(initSentimentOOSAudit,3600));else setTimeout(initSentimentOOSAudit,3600);
+})();
