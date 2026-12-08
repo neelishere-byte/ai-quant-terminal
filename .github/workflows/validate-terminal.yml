@@ -107,33 +107,31 @@ jobs:
           from pathlib import Path
 
           source = Path("index.html").read_text(encoding="utf-8")
-          required_modules = [
+          required = [
               "market-dashboard", "research-center", "performance-center",
-              "strategy-lab", "forward-tracker", "paper-terminal"
+              "strategy-lab", "forward-tracker", "paper-terminal",
+              "aqt-module-card", "aqt-back-dashboard", "original.slice(from,to)",
+              "showHome", "openModule", "AQT SIMPLE HOME + MODULE CARDS V2"
           ]
-          required_behavior = [
-              "aqt-module-card", "aqt-back-dashboard",
-              "original.slice(from,to)", "showHome", "openModule",
-              "AQT SIMPLE HOME + MODULE CARDS V2"
-          ]
-          missing = [item for item in required_modules + required_behavior if item not in source]
+          missing = [item for item in required if item not in source]
           if missing:
               raise SystemExit("Workspace layout incomplete: " + ", ".join(missing))
 
-          # Ensure major workspaces and their underlying controls remain in the source.
-          preserved = [
-              "refreshMarketData", "runATRBacktest", "runWalkForward",
-              "runStrategyDiscovery", "paperSubmit", "paperCheck",
-              "paperReset", "riskAuditResult", "ddAuditResult",
-              "sizeAuditResult", "slTestResult", "runMonteCarlo"
+          # Assert that representative working controls from every major workspace remain.
+          preserved_controls = [
+              "refreshMarketData", "loadAutoData", "runBacktest", "runMulti",
+              "runWalkForward", "runRollingWF", "runStrategyDiscovery",
+              "runAdaptiveBreakoutV1", "runMultiMarketBacktest",
+              "fwStart", "fwRefresh", "paperSubmit", "paperCheck", "paperReset",
+              "runRiskAudit", "runDDAudit", "runSizeAudit", "runSLTest"
           ]
-          missing_features = [item for item in preserved if item not in source]
-          if missing_features:
-              raise SystemExit("Existing feature/control missing: " + ", ".join(missing_features))
+          missing_controls = [item for item in preserved_controls if f'id="{item}"' not in source]
+          if missing_controls:
+              raise SystemExit("Existing feature/control missing: " + ", ".join(missing_controls))
 
           if "aqt-workspace-navigation" in source:
               raise SystemExit("Obsolete competing workspace navigation is present")
-          print("Validated six dashboard workspaces, back navigation, content extraction, and preserved core feature controls.")
+          print("Validated six dashboard workspaces, back navigation, and 18 preserved feature controls.")
           PY
 
       - name: Validate critical dashboard controls and demo-only guard
