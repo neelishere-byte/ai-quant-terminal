@@ -421,6 +421,7 @@ th{color:var(--mint);font-weight:750;background:#101a2b}
   <div><label>Max drawdown limit (%)</label><input id="paperDD" type="number" value="10" min="0.1" step="0.1"></div>
  </div>
  <div class="row" style="margin-top:12px"><button id="paperAutoStops" type="button">Auto Set SL / TP (ATR)</button><button id="paperValidateRisk" type="button">Validate Order Risk (No Order)</button><button id="paperSubmit" type="button">Place Demo Order</button><button id="paperCheck" type="button">Check Latest Candle (fills / SL / TP)</button><button id="paperReset" type="button">Reset Demo Account</button></div>
+ <div class="card" style="margin:12px 0"><h3>AI Paper Signal Assistant · Manual Approval Required</h3><p class="muted">Reads the currently loaded market candles, calculates a simple trend/breakout setup and proposed risk-sized quantity. It never places an order. You must review and click Place Demo Order yourself.</p><button id="scanPaperSignal" type="button">Scan Current Market</button><button id="preparePaperSignal" type="button" disabled>Prepare Demo Order Fields</button><div id="paperSignalResults"></div></div>
  <div id="paperStatus" class="status">Load historical market data first. Demo account is stored in this browser.</div>
  <div id="paperStats" class="grid"></div>
  <h3>Open Positions / Pending Orders</h3><div id="paperOpen" style="overflow:auto"></div>
@@ -1701,6 +1702,39 @@ document.getElementById("runDataQualityAudit")?.addEventListener("click",runData
 document.getElementById("runCostStress")?.addEventListener("click",runCostStress);
 document.getElementById("runPaperStrategyReview")?.addEventListener("click",runPaperStrategyReview);
 document.getElementById("exportQualityStress")?.addEventListener("click",exportQualityStress);
+
+
+let latestPaperSignal=null;
+function scanPaperSignal(){
+ const el=document.getElementById("paperSignalResults");
+ if(!Array.isArray(candleData)||candleData.length<60){el.textContent="Load at least 60 historical candles first.";return null;}
+ const d=candleData,n=d.length-1,close=d.map(x=>x.close);
+ const avg=(a,b)=>close.slice(a,b).reduce((x,y)=>x+y,0)/(b-a);
+ const ema=(period,end)=>{let v=close[end-period+1];for(let i=end-period+2;i<=end;i++)v=v*(2/(period+1))+close[i]*(2/(period+1));return v;};
+ let tr=0;for(let i=n-13;i<=n;i++){const p=close[i-1];tr+=Math.max(d[i].high-d[i].low,Math.abs(d[i].high-p),Math.abs(d[i].low-p));}
+ const atr=tr/14,fast=ema(20,n),slow=ema(50,n),hi=Math.max(...d.slice(n-21,n-1).map(x=>x.high)),lo=Math.min(...d.slice(n-21,n-1).map(x=>x.low));
+ let side=null,setup="NO TRADE";
+ if(close[n]>fast&&fast>slow&&close[n]>hi){side="BUY";setup="BULLISH BREAKOUT + EMA TREND";}
+ else if(close[n]<fast&&fast<slow&&close[n]<lo){side="SELL";setup="BEARISH BREAKDOWN + EMA TREND";}
+ const ref=d[n].close,sl=side?(side==="BUY"?ref-2*atr:ref+2*atr):null,tp=side?(side==="BUY"?ref+4*atr:ref-4*atr):null;
+ const sizing=side?paperRiskSizing(side,ref,sl):null;
+ const qty=sizing?.ok?Math.min(sizing.maxQty,Math.floor(sizing.maxQty*10000)/10000):0;
+ latestPaperSignal={side,setup,ref,sl,tp,qty,date:d[n].date,sizing,atr};
+ document.getElementById("preparePaperSignal").disabled=!(side&&sizing?.ok&&qty>0);
+ el.innerHTML='<div class="grid"><div class="metric-card"><b>Signal</b><h3>'+setup+'</h3></div><div class="metric-card"><b>Reference close</b><h3>'+money(ref)+'</h3></div><div class="metric-card"><b>ATR(14)</b><h3>'+money(atr)+'</h3></div><div class="metric-card"><b>Proposed quantity</b><h3>'+qty.toFixed(4)+'</h3></div></div><p>Bar: '+d[n].date+' · Stop: '+(sl?money(sl):"—")+' · Target: '+(tp?money(tp):"—")+'</p><p><b>'+(!side?"NO TRADE":sizing?.ok?"Risk sizing passed":"BLOCKED: "+sizing?.message)+'</b></p><p class="muted">Long/short symmetric 20/50 EMA + 20-bar breakout filter; 2 ATR stop, 4 ATR target. Research heuristic only; not a validated live signal.</p>';
+ return latestPaperSignal;
+}
+function preparePaperSignal(){
+ const q=latestPaperSignal;if(!q||!q.side||!q.sizing?.ok)return;
+ document.getElementById("paperSide").value=q.side;
+ document.getElementById("paperType").value="MARKET";
+ document.getElementById("paperQty").value=q.qty.toFixed(4);
+ document.getElementById("paperSL").value=q.sl.toFixed(2);
+ document.getElementById("paperTP").value=q.tp.toFixed(2);
+ document.getElementById("paperStatus").textContent="AI setup copied to demo order fields. Review quantity, costs and risk limits, then manually place the demo order if desired. No order has been placed.";
+}
+document.getElementById("scanPaperSignal")?.addEventListener("click",scanPaperSignal);
+document.getElementById("preparePaperSignal")?.addEventListener("click",preparePaperSignal);
 
 function buildExecutiveResearchReport(){
  const wf=window.latestAIStrategyWalkForward||[],risk=window.latestPortfolioRiskAudit,reg=window.latestCrossMarketRegime||[],shocks=window.latestMarketShockScan||[];
