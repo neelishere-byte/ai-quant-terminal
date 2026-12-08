@@ -298,6 +298,8 @@ th{color:var(--mint);font-weight:750;background:#101a2b}
   <p class="muted">Fixed-rule research engine: 40-bar Donchian close breakout, EMA50/200 trend alignment, ADX regime filter, ATR expansion confirmation, 2×ATR initial stop, 50% scale-out at 2R, 3×ATR trailing stop. 0.25% risk, 1% daily loss lock and 3-loss cooldown. Uses next candle open for entry; stop is assumed before target when both are touched. Current bundled OHLC dataset has no volume field, so true volume confirmation is unavailable and ATR-range expansion is used as a clearly labelled proxy.</p>
   <div class="row" style="gap:8px;flex-wrap:wrap"><button id="runAdaptiveBreakoutV1" type="button">Run Regime-Adaptive V1 Backtest</button><button id="exportAdaptiveBreakoutV1" type="button">Export V1 Trades CSV</button></div>
   <div id="adaptiveBreakoutV1Results"></div>
+  <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button id="runAdaptiveMonteCarloV1" type="button">Run Deterministic Monte Carlo (500 paths)</button></div>
+  <div id="adaptiveMonteCarloV1Results"></div>
 
   <div id="btStatus" class="status">Waiting for a CSV file.</div>
   <div id="btResults" class="grid"></div>
@@ -1389,6 +1391,31 @@ function runAdaptiveBreakoutV1(){
  backtestRunHistory.unshift(rec);backtestRunHistory=backtestRunHistory.slice(0,25);try{localStorage.setItem("aqt_backtest_history",JSON.stringify(backtestRunHistory));}catch(e){}if(typeof renderBacktestHistory==="function")renderBacktestHistory();
 }
 document.getElementById("runAdaptiveBreakoutV1")?.addEventListener("click",runAdaptiveBreakoutV1);
+
+function runAdaptiveMonteCarloV1(){
+ const out=document.getElementById("adaptiveMonteCarloV1Results"),r=window.latestAdaptiveBreakoutV1;
+ if(!r||!Array.isArray(r.trades)||r.trades.length<5){out.innerHTML='<p class="muted">Pehle V1 backtest run karo; kam se kam 5 closed trades chahiye.</p>';return;}
+ const rs=r.trades.map(t=>Number(t.rMultiple)).filter(Number.isFinite);
+ if(rs.length<5){out.textContent="Valid trade R-multiples insufficient.";return;}
+ let seed=20261208;const rand=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;};
+ const paths=500,steps=rs.length,results=[];
+ for(let p=0;p<paths;p++){
+  let eq=r.capital,peak=eq,dd=0;
+  for(let i=0;i<steps;i++){
+   const x=rs[Math.floor(rand()*rs.length)];
+   eq*=Math.max(0.01,1+x*0.0025);
+   peak=Math.max(peak,eq);dd=Math.min(dd,(eq/peak-1)*100);
+  }
+  results.push({ret:(eq/r.capital-1)*100,dd});
+ }
+ const quant=(a,q)=>{const z=[...a].sort((x,y)=>x-y);return z[Math.min(z.length-1,Math.floor((z.length-1)*q))];};
+ const rets=results.map(x=>x.ret),dds=results.map(x=>x.dd),neg=rets.filter(x=>x<0).length;
+ const fmt=x=>x.toFixed(2);
+ out.innerHTML='<p><b>Monte Carlo · '+paths+' deterministic bootstrap paths</b></p><p class="muted">Resamples completed V1 trade R-multiples with replacement; applies 0.25% current-equity risk per sampled trade. This estimates sequence sensitivity only, not future probability. It inherits historical strategy/data assumptions and small-sample bias.</p><div class="grid"><div class="card"><small>5th percentile return</small><div class="price">'+fmt(quant(rets,.05))+'%</div></div><div class="card"><small>Median return</small><div class="price">'+fmt(quant(rets,.50))+'%</div></div><div class="card"><small>95th percentile return</small><div class="price">'+fmt(quant(rets,.95))+'%</div></div><div class="card"><small>Negative paths</small><div class="price">'+fmt(neg/paths*100)+'%</div></div><div class="card"><small>Median max drawdown</small><div class="price">'+fmt(quant(dds,.50))+'%</div></div><div class="card"><small>95th percentile DD</small><div class="price">'+fmt(quant(dds,.95))+'%</div></div></div><p class="muted">'+(rs.length<30?'CAUTION: Only '+rs.length+' trades; bootstrap distribution is highly unreliable. ':'Trade sample: '+rs.length+'. ')+'Seed fixed for repeatability. R multiples include the strategy simulator\'s recorded fees. Does not prove predictive edge.</p>';
+ window.latestAdaptiveMonteCarloV1={paths,tradeCount:rs.length,negativePathPct:neg/paths*100,p05:quant(rets,.05),median:quant(rets,.5),p95:quant(rets,.95),medianDD:quant(dds,.5),dd95:quant(dds,.95)};
+}
+document.getElementById("runAdaptiveMonteCarloV1")?.addEventListener("click",runAdaptiveMonteCarloV1);
+
 document.getElementById("exportAdaptiveBreakoutV1")?.addEventListener("click",()=>{
  const r=window.latestAdaptiveBreakoutV1;if(!r){document.getElementById("adaptiveBreakoutV1Results").textContent="Run V1 backtest first.";return;}
  const cols=["entryDate","exitDate","entry","exit","qty","pnl","reason"],csv=[cols.join(","),...r.trades.map(t=>cols.map(k=>'"'+String(t[k]??"").replace(/"/g,'""')+'"').join(","))].join("\\r\\n");
