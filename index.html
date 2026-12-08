@@ -482,6 +482,65 @@ header.aqt-topbar{padding:13px clamp(16px,4vw,52px)}
  .aqt-module-title strong{font-size:14px}
 }
 
+
+
+/* AQT compact home + pop-out workspaces */
+.aqt-home-launcher{margin:22px 0 28px}
+.aqt-home-title{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:0 0 13px}
+.aqt-home-title h2{margin:0;font-size:19px}
+.aqt-home-title p{margin:4px 0 0;color:#91a4bf;font-size:12px}
+.aqt-launch-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.aqt-launch-card{position:relative;overflow:hidden;min-height:145px;padding:18px;border-radius:17px;border:1px solid var(--aqt-border);background:linear-gradient(145deg,var(--aqt-bg),#101a2b 78%);color:#f4f7ff;text-align:left;cursor:pointer;box-shadow:0 12px 28px rgba(0,0,0,.2);transition:transform .18s,border-color .18s,box-shadow .18s}
+.aqt-launch-card:before{content:"";position:absolute;width:150px;height:150px;border-radius:50%;right:-60px;top:-75px;background:var(--aqt-glow);filter:blur(4px);opacity:.2}
+.aqt-launch-card:hover{transform:translateY(-3px);border-color:var(--aqt-accent);box-shadow:0 16px 34px rgba(0,0,0,.3)}
+.aqt-launch-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--aqt-glow);color:var(--aqt-accent);font-size:21px;margin-bottom:13px}
+.aqt-launch-card strong{display:block;font-size:15px;letter-spacing:.01em}
+.aqt-launch-card small{display:block;margin-top:5px;color:#a8bad2;font-size:11px;line-height:1.45;max-width:270px}
+.aqt-launch-open{position:absolute;right:15px;bottom:15px;color:var(--aqt-accent);font-size:11px;font-weight:800;letter-spacing:.08em}
+.aqt-home-foot{margin-top:12px;color:#8195b1;font-size:11px}
+.aqt-workspace-layer{display:none;position:fixed;inset:0;z-index:9999;background:rgba(3,7,14,.96);backdrop-filter:blur(16px);overflow:auto;padding:0 0 34px}
+.aqt-workspace-layer.is-open{display:block}
+.aqt-workspace-top{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px clamp(14px,3vw,34px);background:rgba(8,15,27,.96);border-bottom:1px solid #263954;box-shadow:0 8px 22px rgba(0,0,0,.22)}
+.aqt-workspace-brand{min-width:0}
+.aqt-workspace-brand strong{display:block;font-size:14px;color:#f3f7ff}
+.aqt-workspace-brand small{display:block;font-size:10px;color:#91a4bf;letter-spacing:.09em}
+.aqt-workspace-actions{display:flex;align-items:center;gap:8px}
+.aqt-workspace-actions button{white-space:nowrap;padding:9px 13px}
+.aqt-workspace-close{background:#182840;color:#dce9fa;border-color:#344b68}
+.aqt-workspace-body{max-width:1240px;margin:0 auto;padding:20px clamp(12px,2vw,24px)}
+.aqt-workspace-panel{display:none}
+.aqt-workspace-panel.is-active{display:block;animation:aqtFadeIn .18s ease-out}
+.aqt-workspace-panel>.aqt-workspace-content>h2:first-child{margin-top:0;font-size:22px}
+.aqt-workspace-panel>.aqt-workspace-content>h2:first-child:before{height:23px}
+.aqt-submodule{margin:12px 0;border:1px solid #2b4260;border-radius:14px;background:linear-gradient(145deg,rgba(20,34,56,.94),rgba(10,19,33,.98));overflow:hidden;box-shadow:0 9px 24px rgba(0,0,0,.15)}
+.aqt-submodule>summary{list-style:none;cursor:pointer;padding:15px 18px;display:flex;align-items:center;gap:12px;color:#eef5ff;font-size:14px;font-weight:800}
+.aqt-submodule>summary::-webkit-details-marker{display:none}
+.aqt-submodule>summary:after{content:"＋";margin-left:auto;color:#6ce7b5;font-size:18px}
+.aqt-submodule[open]>summary:after{content:"−"}
+.aqt-submodule>summary:before{content:"";width:4px;height:23px;flex:0 0 4px;border-radius:5px;background:var(--aqt-accent,#6ce7b5)}
+.aqt-submodule[open]>summary{border-bottom:1px solid #263954;background:rgba(25,44,70,.62)}
+.aqt-submodule>.aqt-submodule-content{padding:15px;min-width:0}
+.aqt-submodule>.aqt-submodule-content>h2{display:none}
+.aqt-workspace-content .card{box-shadow:0 10px 26px rgba(0,0,0,.16)}
+.aqt-workspace-content [id$="Results"],.aqt-workspace-content [id*="Result"],.aqt-workspace-content [id*="result"]{border-radius:14px}
+.aqt-workspace-content .grid>.card{border-top:2px solid rgba(108,231,181,.4)}
+.aqt-workspace-content table{display:table}
+.aqt-workspace-content [style*="overflow:auto"]{max-width:100%}
+body.aqt-modal-open{overflow:hidden}
+@keyframes aqtFadeIn{from{opacity:.5;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media(max-width:850px){.aqt-launch-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){
+ .aqt-launch-grid{grid-template-columns:1fr 1fr;gap:9px}
+ .aqt-launch-card{min-height:138px;padding:13px}
+ .aqt-launch-icon{width:34px;height:34px;margin-bottom:10px}
+ .aqt-launch-card strong{font-size:13px}
+ .aqt-launch-card small{font-size:10px}
+ .aqt-workspace-top{padding:10px}
+ .aqt-workspace-actions button{padding:8px 10px;font-size:11px}
+ .aqt-workspace-body{padding:12px 9px}
+ .aqt-submodule>.aqt-submodule-content{padding:10px}
+}
+
 </style>
 </head>
 <body>
@@ -2600,6 +2659,104 @@ document.getElementById("exportStrategyDiscovery")?.addEventListener("click",()=
 })();
 
 </script>
+
+<script id="aqt-workspace-navigation">
+(function(){
+  "use strict";
+  const main=document.querySelector("main");
+  if(!main||document.getElementById("aqtWorkspaceLayer"))return;
+  const all=Array.from(main.children);
+  const findIndex=id=>all.findIndex(n=>n.matches&&n.matches("h2#"+id));
+  const market=findIndex("market-dashboard"),results=findIndex("performance-center"),
+        research=findIndex("research-center"),strategy=findIndex("strategy-lab"),
+        paper=findIndex("paper-terminal");
+  if([market,results,research,strategy,paper].some(x=>x<0))return;
+
+  const riskStart=all.findIndex((n,i)=>i>paper&&n.tagName==="H2"&&/Risk Management Audit Simulator/.test(n.textContent||""));
+  const defs=[
+    {id:"markets",title:"Market Dashboard",desc:"Market selection, historical charts and watchlist",icon:"◉",accent:"#56d7e5",bg:"#10333d",glow:"rgba(86,215,229,.65)",start:market,end:results},
+    {id:"results",title:"Performance & Results",desc:"Backtest snapshots, validation report and account analytics",icon:"▥",accent:"#a98aff",bg:"#2a2048",glow:"rgba(169,138,255,.65)",start:results,end:research},
+    {id:"research",title:"AI Research Center",desc:"Research workspace and forward demo tracker",icon:"✧",accent:"#67dfb3",bg:"#12392f",glow:"rgba(103,223,179,.65)",start:research,end:strategy},
+    {id:"strategy",title:"Strategy Lab",desc:"Backtesting, optimization, market regimes and news studies",icon:"⌁",accent:"#77a8ff",bg:"#192e50",glow:"rgba(119,168,255,.65)",start:strategy,end:paper},
+    {id:"paper",title:"Paper Trading",desc:"Demo orders, positions, risk controls and signal journal",icon:"▣",accent:"#ffb86b",bg:"#49301d",glow:"rgba(255,184,107,.65)",start:paper,end:riskStart>paper?riskStart:all.length},
+  ];
+  if(riskStart>paper)defs.push({id:"risk",title:"Portfolio & Risk Lab",desc:"Risk audits, sizing, stress tests and portfolio simulators",icon:"⬡",accent:"#ff83b6",bg:"#48243a",glow:"rgba(255,131,182,.65)",start:riskStart,end:all.length});
+
+  const nav=main.querySelector(".topnav");if(nav)nav.remove();
+  const layer=document.createElement("div");layer.id="aqtWorkspaceLayer";layer.className="aqt-workspace-layer";
+  layer.setAttribute("aria-hidden","true");
+  const top=document.createElement("div");top.className="aqt-workspace-top";
+  const brand=document.createElement("div");brand.className="aqt-workspace-brand";
+  brand.innerHTML="<strong>AI QUANT TERMINAL 3.0</strong><small>WORKSPACE · DEMO ONLY · LIVE ORDERS DISABLED</small>";
+  const actions=document.createElement("div");actions.className="aqt-workspace-actions";
+  const back=document.createElement("button");back.type="button";back.textContent="← Dashboard";back.className="aqt-workspace-close";
+  const close=document.createElement("button");close.type="button";close.textContent="✕ Close";close.className="aqt-workspace-close";
+  actions.append(back,close);top.append(brand,actions);layer.appendChild(top);
+  const body=document.createElement("div");body.className="aqt-workspace-body";layer.appendChild(body);
+  const panels={};
+
+  function collapseModules(content,rootHeading){
+    const nodes=Array.from(content.childNodes);content.replaceChildren();
+    for(let i=0;i<nodes.length;i++){
+      const node=nodes[i];
+      if(node.nodeType===1&&node.tagName==="H2"&&node!==rootHeading){
+        const details=document.createElement("details");details.className="aqt-submodule";
+        const summary=document.createElement("summary");summary.textContent=(node.textContent||"Workspace").trim();
+        const inner=document.createElement("div");inner.className="aqt-submodule-content";
+        details.append(summary);inner.append(node);
+        while(i+1<nodes.length&&!(nodes[i+1].nodeType===1&&nodes[i+1].tagName==="H2"))inner.append(nodes[++i]);
+        details.append(inner);content.append(details);
+      }else content.append(node);
+    }
+  }
+
+  defs.forEach(def=>{
+    const panel=document.createElement("section");panel.className="aqt-workspace-panel";panel.dataset.workspace=def.id;
+    const content=document.createElement("div");content.className="aqt-workspace-content";
+    const segment=all.slice(def.start,def.end);
+    segment.forEach(n=>content.append(n));
+    const rootHeading=content.querySelector(":scope > h2");
+    collapseModules(content,rootHeading);
+    panel.append(content);body.append(panel);panels[def.id]=panel;
+  });
+
+  const launcher=document.createElement("section");launcher.className="aqt-home-launcher";
+  launcher.innerHTML='<div class="aqt-home-title"><div><h2>Choose Your Workspace</h2><p>Open a module only when you need it. Your research tools stay organized inside.</p></div><span class="badge-lite">6 WORKSPACES</span></div>';
+  const grid=document.createElement("div");grid.className="aqt-launch-grid";
+  defs.forEach(def=>{
+    const button=document.createElement("button");button.type="button";button.className="aqt-launch-card";
+    button.style.setProperty("--aqt-accent",def.accent);button.style.setProperty("--aqt-bg",def.bg);button.style.setProperty("--aqt-glow",def.glow);button.style.setProperty("--aqt-border",def.accent+"55");
+    const icon=document.createElement("span");icon.className="aqt-launch-icon";icon.textContent=def.icon;
+    const title=document.createElement("strong");title.textContent=def.title;
+    const desc=document.createElement("small");desc.textContent=def.desc;
+    const open=document.createElement("span");open.className="aqt-launch-open";open.textContent="OPEN →";
+    button.append(icon,title,desc,open);button.addEventListener("click",()=>openWorkspace(def.id));grid.append(button);
+  });
+  launcher.append(grid);
+  const foot=document.createElement("div");foot.className="aqt-home-foot";foot.textContent="Historical data and simulated results only · Broker connection not connected · Live orders disabled.";
+  launcher.append(foot);main.append(launcher);
+
+  function closeWorkspace(){
+    layer.classList.remove("is-open");layer.setAttribute("aria-hidden","true");document.body.classList.remove("aqt-modal-open");
+    Object.values(panels).forEach(p=>p.classList.remove("is-active"));
+  }
+  function openWorkspace(id){
+    Object.values(panels).forEach(p=>p.classList.toggle("is-active",p.dataset.workspace===id));
+    layer.classList.add("is-open");layer.setAttribute("aria-hidden","false");document.body.classList.add("aqt-modal-open");
+    layer.scrollTop=0;back.focus({preventScroll:true});
+  }
+  back.addEventListener("click",closeWorkspace);close.addEventListener("click",closeWorkspace);
+  layer.addEventListener("click",e=>{if(e.target===layer)closeWorkspace();});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&layer.classList.contains("is-open"))closeWorkspace();});
+  document.body.append(layer);
+
+  // Make the home dashboard concise without removing its live KPI bindings.
+  const hero=main.querySelector(".hero");
+  if(hero){const p=hero.querySelector("p");if(p)p.textContent="Global markets, quantitative research and demo trading — organized into focused workspaces."; }
+  const kpis=main.querySelector("#overviewKpis");if(kpis)kpis.style.gridTemplateColumns="repeat(auto-fit,minmax(145px,1fr))";
+})();
+</script>
+
 </body>
 </html>
 +money(openRisk.total)+'</h3><small>'+(openRisk.unprotected.length?'UNPROTECTED: '+openRisk.unprotected.length:'SL coverage checked')+'</small></div>',
