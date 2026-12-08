@@ -1515,7 +1515,7 @@ function runAIStrategyWalkForward(){
    let best=null;
    for(const c of candidates){
     const r=metrics(d,55,w.start-1,c);
-    if(r.trades<5)continue;
+    if(r.trades<10||r.ret<=0||r.pf<1)continue;
     const score=r.ret-.7*Math.abs(r.dd)+Math.min(r.pf,4)*.1;
     if(!best||score>best.score)best={strategy:c,score,train:r};
    }
@@ -1527,7 +1527,7 @@ function runAIStrategyWalkForward(){
  window.latestAIStrategyWalkForward=rows;
  const fmt=x=>Number.isFinite(x)?x.toFixed(2):"—";
  const totalTrades=rows.reduce((a,r)=>a+(r.test?.trades||0),0),aggregate=rows.filter(r=>r.test);
- out.innerHTML=rows.length?'<p><b>Walk-forward test windows: '+aggregate.length+' | OOS trades: '+totalTrades+'</b></p><div class="grid">'+['Markets tested: '+new Set(rows.map(r=>r.market)).size,'OOS windows: '+aggregate.length,'OOS trades: '+totalTrades,'Evidence: '+(totalTrades>=30?'Minimum sample met':'INSUFFICIENT SAMPLE')].map(x=>'<div class="metric-card"><b>'+x+'</b></div>').join('')+'</div><div style="overflow:auto"><table><tr><th>Market</th><th>OOS Window</th><th>Selected on Train</th><th>Train Trades</th><th>OOS Return</th><th>OOS Trades</th><th>Win %</th><th>PF</th><th>Max DD</th><th>Status</th></tr>'+rows.map(r=>'<tr><td>'+r.market+'</td><td>'+r.period+'</td><td>'+r.strategy+'</td><td>'+r.trainTrades+'</td><td>'+fmt(r.test?.ret)+'%</td><td>'+ (r.test?.trades??0)+'</td><td>'+fmt(r.test?.win)+'%</td><td>'+fmt(r.test?.pf)+'</td><td>'+fmt(r.test?.dd)+'%</td><td>'+ (r.test?(r.test.trades>=5?'TESTED':'LOW SAMPLE'):'NO ELIGIBLE TRAINER')+'</td></tr>').join('')+'</table></div><p class="muted">Selection score = training return − 0.7 × absolute training drawdown + capped PF bonus. Minimum 5 training trades per candidate. Results aggregate across windows; fewer than 30 OOS trades is not enough evidence to declare a reliable winner. This is research, not a live signal.</p>':'<p class="muted">Market datasets are not loaded or do not contain enough history.</p>';
+ out.innerHTML=rows.length?'<p><b>Walk-forward test windows: '+aggregate.length+' | OOS trades: '+totalTrades+'</b></p><div class="grid">'+['Markets tested: '+new Set(rows.map(r=>r.market)).size,'OOS windows: '+aggregate.length,'OOS trades: '+totalTrades,'Evidence: '+(totalTrades>=30?'Minimum sample met':'INSUFFICIENT SAMPLE')].map(x=>'<div class="metric-card"><b>'+x+'</b></div>').join('')+'</div><div style="overflow:auto"><table><tr><th>Market</th><th>OOS Window</th><th>Selected on Train</th><th>Train Trades</th><th>OOS Return</th><th>OOS Trades</th><th>Win %</th><th>PF</th><th>Max DD</th><th>Status</th></tr>'+rows.map(r=>'<tr><td>'+r.market+'</td><td>'+r.period+'</td><td>'+r.strategy+'</td><td>'+r.trainTrades+'</td><td>'+fmt(r.test?.ret)+'%</td><td>'+ (r.test?.trades??0)+'</td><td>'+fmt(r.test?.win)+'%</td><td>'+fmt(r.test?.pf)+'</td><td>'+fmt(r.test?.dd)+'%</td><td>'+ (r.test?(r.test.trades>=5?'TESTED':'LOW SAMPLE'):'NO ELIGIBLE TRAINER')+'</td></tr>').join('')+'</table></div><p class="muted">Selection score = training return − 0.7 × absolute training drawdown + capped PF bonus. Strict training gate: at least 10 trades, positive training return and PF ≥ 1.0. If no candidate passes, the window stays NO TRADE. Results aggregate across windows; fewer than 30 OOS trades is not enough evidence to declare a reliable winner. This is research, not a live signal.</p>':'<p class="muted">Market datasets are not loaded or do not contain enough history.</p>';
 }
 function exportAIStrategyWalkForward(){
  const rows=window.latestAIStrategyWalkForward||[];if(!rows.length)return;
