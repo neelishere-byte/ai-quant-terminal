@@ -369,6 +369,13 @@ th{color:var(--mint);font-weight:750;background:#101a2b}
  <button id="runAIStrategyWalkForward" type="button">Run AI Strategy Walk-Forward</button>
  <button id="exportAIStrategyWalkForward" type="button">Export Results CSV</button>
  <div id="aiStrategyWalkForwardResults"></div>
+<div class="card" style="margin-top:18px">
+ <h3>Portfolio Risk Engine · Cross-Market Exposure</h3>
+ <p class="muted">Equal-weight daily portfolio analytics on common historical dates. Includes realized volatility, historical VaR/expected shortfall, drawdown and pairwise correlation. Research diagnostics only; not a forecast.</p>
+ <button id="runPortfolioRiskAudit" type="button">Run Portfolio Risk Audit</button>
+ <button id="exportPortfolioRiskAudit" type="button">Export Risk CSV</button>
+ <div id="portfolioRiskResults"></div>
+</div>
 </div>
 
   <div id="btStatus" class="status">CSV upload backtest: waiting for a CSV file. Other strategy tests report in their own result panels above.</div>
@@ -1448,6 +1455,8 @@ function runMultiMarketBacktest(){
 document.getElementById("runMultiMarketBacktest")?.addEventListener("click",runMultiMarketBacktest);
 
 document.getElementById("runAIStrategyWalkForward")?.addEventListener("click",runAIStrategyWalkForward);
+document.getElementById("runPortfolioRiskAudit")?.addEventListener("click",runPortfolioRiskAudit);
+document.getElementById("exportPortfolioRiskAudit")?.addEventListener("click",exportPortfolioRiskAudit);
 document.getElementById("exportAIStrategyWalkForward")?.addEventListener("click",exportAIStrategyWalkForward);
 document.getElementById("runCrossMarketRegime")?.addEventListener("click",runCrossMarketRegime);
 document.getElementById("exportCrossMarketRegime")?.addEventListener("click",()=>{
@@ -1535,6 +1544,48 @@ function exportAIStrategyWalkForward(){
  const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
  const lines=[head.join(","),...rows.map(r=>[r.market,r.ticker,r.period,r.strategy,r.trainTrades,r.test?.ret,r.test?.trades,r.test?.win,r.test?.pf,r.test?.dd,r.test?(r.test.trades>=5?"TESTED":"LOW SAMPLE"):"NO ELIGIBLE TRAINER"].map(q).join(","))];
  const blob=new Blob([lines.join("\n")],{type:"text/csv"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="ai-strategy-walk-forward.csv";a.click();URL.revokeObjectURL(url);
+}
+
+
+function runPortfolioRiskAudit(){
+ const out=document.getElementById("portfolioRiskResults"),markets=dashboardMarketData||{};
+ const defs=[["gold_futures","Gold Futures"],["silver","Silver"],["crude_oil","Crude Oil"],["nifty50","NIFTY 50"],["bitcoin","Bitcoin"]];
+ const series={},assetRows=[];
+ for(const [key,label] of defs){
+  const raw=markets[key]?.candles;if(!Array.isArray(raw))continue;
+  const d=raw.map(x=>({date:String(x.date||""),close:+x.close})).filter(x=>x.date&&Number.isFinite(x.close)&&x.close>0).sort((a,b)=>a.date.localeCompare(b.date));
+  const map={};for(let i=1;i<d.length;i++)map[d[i].date]=d[i].close/d[i-1].close-1;
+  const vals=Object.values(map);if(vals.length<100)continue;
+  series[label]=map;
+  const avg=vals.reduce((a,b)=>a+b,0)/vals.length,variance=vals.reduce((a,b)=>a+(b-avg)**2,0)/Math.max(1,vals.length-1);
+  const sorted=[...vals].sort((a,b)=>a-b),q=Math.floor(.05*sorted.length);
+  assetRows.push({market:label,sessions:vals.length,annVol:Math.sqrt(variance*252)*100,worstDay:sorted[0]*100,var95:-sorted[Math.min(sorted.length-1,Math.floor(.05*sorted.length))]*100});
+ }
+ const names=Object.keys(series),dateSets=names.map(n=>new Set(Object.keys(series[n])));
+ const common=[...dateSets[0]].filter(d=>dateSets.every(set=>set.has(d))).sort();
+ const portfolio=common.map(date=>names.reduce((a,n)=>a+series[n][date],0)/names.length);
+ if(portfolio.length<100){out.innerHTML='<p class="muted">Insufficient overlapping daily history across markets.</p>';return;}
+ let equity=10000,peak=equity,maxDD=0;
+ for(const r of portfolio){equity*=1+r;peak=Math.max(peak,equity);maxDD=Math.min(maxDD,(equity/peak-1)*100);}
+ const sorted=[...portfolio].sort((a,b)=>a-b),tailN=Math.max(1,Math.ceil(sorted.length*.05)),var95=-sorted[Math.floor(sorted.length*.05)]*100,es95=-sorted.slice(0,tailN).reduce((a,b)=>a+b,0)/tailN*100;
+ const avg=portfolio.reduce((a,b)=>a+b,0)/portfolio.length,variance=portfolio.reduce((a,b)=>a+(b-avg)**2,0)/Math.max(1,portfolio.length-1),annVol=Math.sqrt(variance*252)*100;
+ const corr=[];
+ for(let i=0;i<names.length;i++)for(let j=i+1;j<names.length;j++){
+  const ds=common, a=ds.map(d=>series[names[i]][d]),b=ds.map(d=>series[names[j]][d]),ma=a.reduce((x,y)=>x+y,0)/a.length,mb=b.reduce((x,y)=>x+y,0)/b.length;
+  let cov=0,va=0,vb=0;for(let k=0;k<a.length;k++){cov+=(a[k]-ma)*(b[k]-mb);va+=(a[k]-ma)**2;vb+=(b[k]-mb)**2;}
+  corr.push({pair:names[i]+" / "+names[j],correlation:va&&vb?cov/Math.sqrt(va*vb):0});
+ }
+ corr.sort((a,b)=>b.correlation-a.correlation);
+ const allCrash=-5,capital=10000,riskPerTrade=.25,dailyLimit=1;
+ window.latestPortfolioRiskAudit={assetRows,commonSessions:common.length,from:common[0],to:common[common.length-1],portfolioReturn:(equity/10000-1)*100,annVol,maxDD,var95,es95,correlations:corr,portfolio};
+ const f=x=>Number.isFinite(x)?x.toFixed(2):"—";
+ out.innerHTML='<div class="grid">'+[['Common sessions',common.length],['Equal-weight return',f((equity/10000-1)*100)+'%'],['Annualized volatility',f(annVol)+'%'],['Max drawdown',f(maxDD)+'%'],['Historical VaR 95%',f(var95)+'% / day'],['Expected shortfall 95%',f(es95)+'% / day']].map(([k,v])=>'<div class="metric-card"><span class="muted">'+k+'</span><h3>'+v+'</h3></div>').join('')+'</div><p class="muted">Period: '+common[0]+' → '+common[common.length-1]+' · Daily equal-weight rebalanced portfolio · hypothetical starting equity $10,000 · simultaneous common-date returns only.</p><h4>Individual Market Risk</h4><div style="overflow:auto"><table><tr><th>Market</th><th>Sessions</th><th>Annualized Vol</th><th>Worst Day</th><th>VaR 95%</th></tr>'+assetRows.map(r=>'<tr><td>'+r.market+'</td><td>'+r.sessions+'</td><td>'+f(r.annVol)+'%</td><td>'+f(r.worstDay)+'%</td><td>'+f(r.var95)+'%</td></tr>').join('')+'</table></div><h4>Highest Pairwise Correlations</h4><div style="overflow:auto"><table><tr><th>Market Pair</th><th>Correlation</th></tr>'+corr.slice(0,8).map(r=>'<tr><td>'+r.pair+'</td><td>'+f(r.correlation)+'</td></tr>').join('')+'</table></div><p class="muted">Stress illustration: if every included market fell 5% on the same day, an equal-weight unleveraged portfolio would also lose approximately 5%. VaR/ES are historical estimates, not maximum-loss guarantees. No position sizing or broker contract assumptions are made.</p>';
+}
+function exportPortfolioRiskAudit(){
+ const r=window.latestPortfolioRiskAudit;if(!r)return;
+ const rows=[["metric","value"],["from",r.from],["to",r.to],["common_sessions",r.commonSessions],["equal_weight_return_pct",r.portfolioReturn],["annualized_volatility_pct",r.annVol],["max_drawdown_pct",r.maxDD],["historical_var95_daily_pct",r.var95],["expected_shortfall95_daily_pct",r.es95],...r.assetRows.map(x=>["market_"+x.market,JSON.stringify(x)]),...r.correlations.map(x=>["correlation_"+x.pair,x.correlation])];
+ const csv=rows.map(a=>a.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\n");
+ const blob=new Blob([csv],{type:"text/csv"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="portfolio-risk-audit.csv";a.click();URL.revokeObjectURL(url);
 }
 
 function runCrossMarketRegime(){
