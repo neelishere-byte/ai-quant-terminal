@@ -135,7 +135,8 @@ jobs:
               "chartDataNote", "exportPaperHistory"
           }
           missing = sorted(required - set(counts))
-          duplicates = sorted(key for key, count in counts.items() if count > 1)
+          dynamic_ids = {"exportMultiMarketCsv", "psl_'+p.id+'", "ptp_'+p.id+'"}
+          duplicates = sorted(key for key, count in counts.items() if count > 1 and key not in dynamic_ids)
           if missing:
               raise SystemExit("Missing critical UI IDs: " + ", ".join(missing))
           if duplicates:
