@@ -121,7 +121,7 @@ jobs:
           source = Path("index.html").read_text(encoding="utf-8")
           parser = IdCollector()
           # Ignore HTML snippets inside JavaScript template strings; they are generated dynamically and are not static DOM IDs.
-          static_html = re.sub(r"<script\\b[^>]*>.*?</script>", "", source, flags=re.IGNORECASE | re.DOTALL)
+          static_html = re.sub(r"<script\b[^>]*>.*?</script>", "", source, flags=re.IGNORECASE | re.DOTALL)
           parser.feed(static_html)
           counts = {}
           for value in parser.ids:
