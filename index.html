@@ -1708,7 +1708,7 @@ let latestPaperSignal=null;
 function scanPaperSignal(){
  const el=document.getElementById("paperSignalResults");
  if(!Array.isArray(candleData)||candleData.length<60){el.textContent="Load at least 60 historical candles first.";return null;}
- const d=candleData,n=d.length-1,close=d.map(x=>x.close);
+ const d=candleData,n=d.length-1,close=d.map(x=>x.close),lastDate=String(d[n].date||""),ageDays=lastDate?(Date.now()-Date.parse(lastDate+"T00:00:00Z"))/86400000:Infinity;\n if(!Number.isFinite(ageDays)||ageDays>5){latestPaperSignal=null;document.getElementById("preparePaperSignal").disabled=true;el.textContent="STALE DATA BLOCK: latest candle is "+(Number.isFinite(ageDays)?ageDays.toFixed(1):"unknown")+" days old. Refresh market data before scanning.";return null;}
  const avg=(a,b)=>close.slice(a,b).reduce((x,y)=>x+y,0)/(b-a);
  const ema=(period,end)=>{let v=close[end-period+1];for(let i=end-period+2;i<=end;i++)v=v*(2/(period+1))+close[i]*(2/(period+1));return v;};
  let tr=0;for(let i=n-13;i<=n;i++){const p=close[i-1];tr+=Math.max(d[i].high-d[i].low,Math.abs(d[i].high-p),Math.abs(d[i].low-p));}
