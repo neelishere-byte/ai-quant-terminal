@@ -376,7 +376,7 @@ th{color:var(--mint);font-weight:750;background:#101a2b}
  <button id="exportPortfolioRiskAudit" type="button">Export Risk CSV</button>
  <div id="portfolioRiskResults"></div>
 <div class="card" style="margin-top:18px">
- <h3>News & Economic Event Lab · Event Study + Market Shock Scanner</h3>
+ <h3>Data Quality · Cost Stress · Paper Strategy Review</h3><p class="muted">OHLC integrity, higher transaction-cost scenarios and selected-strategy review for paper consideration. No orders placed automatically.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button id="runDataQualityAudit" type="button">Run Data Quality Audit</button><button id="runCostStress" type="button">Run Cost Stress Test</button><button id="runPaperStrategyReview" type="button">Review Paper Strategy</button><button id="exportQualityStress" type="button">Export Quality & Cost CSV</button></div><div id="qualityStressResults"></div><div id="paperStrategyReviewResults"></div><h3>News & Economic Event Lab · Event Study + Market Shock Scanner</h3>
  <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><button id="runAllResearchSuite" type="button">RUN ALL RESEARCH MODULES</button><span id="allResearchStatus" class="muted">Runs all loaded-market research modules in sequence.</span></div>
  <p class="muted">Paste a verified event calendar CSV with columns date,event and optional market,impact. Event study is descriptive, aligns events to the next available trading session, and measures pre/post moves. Shock scanner finds statistically unusual daily moves from bundled OHLC data. No fabricated news feed or live headlines.</p>
  <label for="eventCalendarCsv">Event calendar CSV</label>
@@ -1666,6 +1666,39 @@ function exportEventLab(){
 
 
 
+
+function runDataQualityAudit(){
+ const markets=dashboardMarketData||{},keys=["gold_futures","silver","crude_oil","nifty50","bitcoin"],rows=[];
+ for(const key of keys){const raw=markets[key]?.candles;if(!Array.isArray(raw)){rows.push({market:key,rows:0,valid:0,invalid:0,duplicates:0,nonMonotonic:0,gaps:0,status:"MISSING"});continue;}
+ let invalid=0,duplicates=0,nonMonotonic=0,gaps=0,prev="";const seen=new Set();
+ for(const c of raw){const date=String(c.date||""),o=+c.open,h=+c.high,l=+c.low,cl=+c.close;if(!date||![o,h,l,cl].every(Number.isFinite)||Math.min(o,h,l,cl)<=0||h<Math.max(o,l,cl)||l>Math.min(o,h,cl))invalid++;if(seen.has(date))duplicates++;seen.add(date);if(prev&&date<=prev)nonMonotonic++;if(prev){const delta=(Date.parse(date)-Date.parse(prev))/86400000;if(Number.isFinite(delta)&&delta>4)gaps++;}prev=date;}
+ rows.push({market:markets[key]?.ticker||key,rows:raw.length,valid:raw.length-invalid,invalid,duplicates,nonMonotonic,gaps,status:invalid||duplicates||nonMonotonic?"REVIEW":"PASS"});}
+ window.latestDataQualityAudit=rows;const el=document.getElementById("qualityStressResults");
+ el.innerHTML='<h4>Historical OHLC Quality Audit</h4><div style="overflow:auto"><table><tr><th>Market</th><th>Rows</th><th>Valid</th><th>Invalid</th><th>Duplicates</th><th>Out of order</th><th>Gaps &gt;4d</th><th>Status</th></tr>'+rows.map(r=>'<tr>'+[r.market,r.rows,r.valid,r.invalid,r.duplicates,r.nonMonotonic,r.gaps,r.status].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</table></div><p class="muted">Calendar gaps can reflect weekends/holidays; not all gaps are missing exchange sessions.</p>';return rows;
+}
+function runCostStress(){
+ const markets=dashboardMarketData||{},keys=["gold_futures","silver","crude_oil","nifty50","bitcoin"],costs=[.0005,.001,.002,.003],original=candleData,rows=[];
+ for(const key of keys){const raw=markets[key]?.candles;if(!Array.isArray(raw))continue;const d=raw.map(x=>({date:x.date,open:+x.open,high:+x.high,low:+x.low,close:+x.close})).filter(x=>x.date&&[x.open,x.high,x.low,x.close].every(Number.isFinite)&&x.high>=x.low&&x.close>0);if(d.length<500)continue;candleData=d;const split=Math.floor(d.length*.7);
+ for(const costPct of costs){const train=runAdaptiveBreakoutV1({startIndex:201,endIndex:split-1,capital:10000,quiet:true,costPct}),test=runAdaptiveBreakoutV1({startIndex:split,endIndex:d.length-1,capital:10000,quiet:true,costPct});rows.push({market:markets[key]?.ticker||key,costPerSidePct:costPct*100,trainReturn:train?.returnPct??null,oosReturn:test?.returnPct??null,trades:test?.trades?.length??0,pf:test?.pf??0,dd:test?.maxDD??0});}}
+ candleData=original;window.latestCostStress=rows;const el=document.getElementById("qualityStressResults");
+ el.innerHTML+='<h4>Transaction Cost Stress · Fixed V1 · 70/30</h4><div style="overflow:auto"><table><tr><th>Market</th><th>Cost/side</th><th>Train</th><th>OOS</th><th>Trades</th><th>PF</th><th>DD</th></tr>'+rows.map(r=>'<tr>'+[r.market,r.costPerSidePct.toFixed(2)+'%',Number(r.trainReturn).toFixed(2)+'%',Number(r.oosReturn).toFixed(2)+'%',r.trades,Number(r.pf).toFixed(2),Number(r.dd).toFixed(2)+'%'].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</table></div><p class="muted">Costs are modeled per side on notional. Not broker-specific. Previously inspected 70/30 period is sensitivity analysis, not a fresh holdout.</p>';return rows;
+}
+function runPaperStrategyReview(){
+ if(!window.latestAIStrategyWalkForward)runAIStrategyWalkForward();const wf=window.latestAIStrategyWalkForward||[],latest={};
+ for(const r of wf)if(r.test&&(!latest[r.market]||String(r.period)>String(latest[r.market].period)))latest[r.market]=r;
+ const rows=Object.values(latest).map(r=>({market:r.market,strategy:r.strategy,period:r.period,trainTrades:r.trainTrades,oosTrades:r.test.trades,oosReturn:r.test.ret,pf:r.test.pf,decision:r.strategy==="NO TRADE"||r.test.trades<5?"NO PAPER SETUP":"REVIEW ONLY"}));
+ window.latestPaperStrategyReview=rows;document.getElementById("paperStrategyReviewResults").innerHTML='<h4>Paper Strategy Review · No orders placed</h4><div style="overflow:auto"><table><tr><th>Market</th><th>Strategy</th><th>Window</th><th>Train trades</th><th>OOS trades</th><th>OOS return</th><th>PF</th><th>Gate</th></tr>'+rows.map(r=>'<tr>'+[r.market,r.strategy,r.period,r.trainTrades,r.oosTrades,Number(r.oosReturn).toFixed(2)+'%',Number(r.pf).toFixed(2),r.decision].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</table></div><p class="muted">Review only; no broker connection or automatic order placement. Verify contract size, hours, margin and costs before manual demo trading.</p>';return rows;
+}
+function exportQualityStress(){
+ const q=window.latestDataQualityAudit||[],c=window.latestCostStress||[],rows=[["type","market","rows","valid","invalid","duplicates","out_of_order","gaps_gt4d","cost_per_side_pct","train_return_pct","oos_return_pct","oos_trades","pf","max_dd_pct"]];
+ q.forEach(r=>rows.push(["quality",r.market,r.rows,r.valid,r.invalid,r.duplicates,r.nonMonotonic,r.gaps,"","","","","",""]));c.forEach(r=>rows.push(["cost_stress",r.market,"","","","","","",r.costPerSidePct,r.trainReturn,r.oosReturn,r.trades,r.pf,r.dd]));
+ if(rows.length<2)return;const csv=rows.map(a=>a.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\n"),url=URL.createObjectURL(new Blob([csv],{type:"text/csv"})),a=document.createElement("a");a.href=url;a.download="data-quality-cost-stress.csv";a.click();URL.revokeObjectURL(url);
+}
+document.getElementById("runDataQualityAudit")?.addEventListener("click",runDataQualityAudit);
+document.getElementById("runCostStress")?.addEventListener("click",runCostStress);
+document.getElementById("runPaperStrategyReview")?.addEventListener("click",runPaperStrategyReview);
+document.getElementById("exportQualityStress")?.addEventListener("click",exportQualityStress);
+
 function buildExecutiveResearchReport(){
  const wf=window.latestAIStrategyWalkForward||[],risk=window.latestPortfolioRiskAudit,reg=window.latestCrossMarketRegime||[],shocks=window.latestMarketShockScan||[];
  const tested=wf.filter(x=>x.test),trades=tested.reduce((a,x)=>a+x.test.trades,0),positive=tested.filter(x=>x.test.ret>0).length;
@@ -1697,7 +1730,10 @@ function runAllResearchSuite(){
   ["Cross-market regime diagnostics",()=>runCrossMarketRegime()],
   ["AI strategy walk-forward",()=>runAIStrategyWalkForward()],
   ["Portfolio risk audit",()=>runPortfolioRiskAudit()],
-  ["Market shock scanner",()=>runMarketShockScan()]
+  ["Market shock scanner",()=>runMarketShockScan()],
+  ["Data quality audit",()=>runDataQualityAudit()],
+  ["Transaction cost stress",()=>runCostStress()],
+  ["Paper strategy review",()=>runPaperStrategyReview()]
  ];
  const done=[];
  try{
@@ -1745,7 +1781,7 @@ function runCrossMarketRegime(){
 function runAdaptiveBreakoutV1(options={}){
  const out=document.getElementById(options.outputId||"adaptiveBreakoutV1Results"),d=candleData;
  if(!Array.isArray(d)||d.length<500){out.innerHTML='<p class="muted">V1 ko kam se kam 500 historical candles chahiye. Gold historical dataset load karo.</p>';return;}
- const fmt=x=>Number.isFinite(x)?x.toFixed(2):"∞"; const cfg=options.config||{},strategyName=cfg.name||"Regime-Adaptive Breakout V1",cap0=Number(options.capital??document.getElementById("btCapital")?.value??10000),riskPct=0.0025,cost=0.0005,look=cfg.lookback??40,minAdx=cfg.minAdx??20,expansionMult=cfg.expansionMult??1.1,stopAtr=cfg.stopAtr??2,trailAtr=cfg.trailAtr??3,partialR=cfg.partialR??2,timeExitBars=cfg.timeExitBars??120;
+ const fmt=x=>Number.isFinite(x)?x.toFixed(2):"∞"; const cfg=options.config||{},strategyName=cfg.name||"Regime-Adaptive Breakout V1",cap0=Number(options.capital??document.getElementById("btCapital")?.value??10000),riskPct=0.0025,cost=Number(options.costPct??0.0005),look=cfg.lookback??40,minAdx=cfg.minAdx??20,expansionMult=cfg.expansionMult??1.1,stopAtr=cfg.stopAtr??2,trailAtr=cfg.trailAtr??3,partialR=cfg.partialR??2,timeExitBars=cfg.timeExitBars??120;
  if(!(cap0>0)){out.textContent="Starting capital invalid.";return;}
  const n=d.length,startIndex=Math.max(201,Number(options.startIndex??201)),endIndex=Math.min(n-1,Number(options.endIndex??n-1)),cl=d.map(x=>x.close),ema=(period)=>{const a=new Array(n),k=2/(period+1);let e=cl[0];for(let i=0;i<n;i++){e=i===0?cl[i]:cl[i]*k+e*(1-k);a[i]=e;}return a;};
  const e50=ema(50),e200=ema(200),atr=new Array(n).fill(NaN),adx=new Array(n).fill(NaN),tr=new Array(n).fill(0),pdm=new Array(n).fill(0),mdm=new Array(n).fill(0);
