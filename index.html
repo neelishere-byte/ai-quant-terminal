@@ -76,6 +76,53 @@ th{color:var(--mint);font-weight:750;background:#101a2b}
  table{font-size:11px}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
+
+/* Quant research result cards */
+#adaptiveBreakoutV1Results,#adaptiveBreakoutV2Results,#adaptiveBreakoutV3Results,
+#adaptiveMonteCarloV1Results,#adaptiveWalkForwardV1Results,#multiMarketResults{
+  margin:14px 0 20px; padding:16px; border:1px solid rgba(91,153,220,.28);
+  border-radius:16px; background:linear-gradient(145deg,rgba(18,34,57,.92),rgba(10,20,36,.96));
+  box-shadow:0 10px 28px rgba(0,0,0,.18); overflow:hidden;
+}
+#adaptiveBreakoutV1Results:empty,#adaptiveBreakoutV2Results:empty,#adaptiveBreakoutV3Results:empty,
+#adaptiveMonteCarloV1Results:empty,#adaptiveWalkForwardV1Results:empty,#multiMarketResults:empty{display:none}
+#adaptiveBreakoutV1Results .grid,#adaptiveBreakoutV2Results .grid,#adaptiveBreakoutV3Results .grid,
+#adaptiveMonteCarloV1Results .grid,#adaptiveWalkForwardV1Results .grid,#multiMarketResults .grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;margin:14px 0;
+}
+#adaptiveBreakoutV1Results .card,#adaptiveBreakoutV2Results .card,#adaptiveBreakoutV3Results .card,
+#adaptiveMonteCarloV1Results .card,#adaptiveWalkForwardV1Results .card,#multiMarketResults .card{
+  border:1px solid rgba(125,170,220,.22);border-radius:13px;padding:15px;
+  background:rgba(20,39,64,.82);box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
+  min-width:0;
+}
+#adaptiveBreakoutV1Results .price,#adaptiveBreakoutV2Results .price,#adaptiveBreakoutV3Results .price,
+#adaptiveMonteCarloV1Results .price,#adaptiveWalkForwardV1Results .price,#multiMarketResults .price{
+  font-size:clamp(21px,3vw,29px);font-weight:750;letter-spacing:-.6px;margin:7px 0;
+  font-variant-numeric:tabular-nums;
+}
+#adaptiveBreakoutV1Results table,#adaptiveBreakoutV2Results table,#adaptiveBreakoutV3Results table,
+#adaptiveMonteCarloV1Results table,#adaptiveWalkForwardV1Results table,#multiMarketResults table{
+  border-collapse:collapse;width:100%;min-width:560px;font-size:13px;
+}
+#adaptiveBreakoutV1Results th,#adaptiveBreakoutV1Results td,#adaptiveBreakoutV2Results th,#adaptiveBreakoutV2Results td,
+#adaptiveBreakoutV3Results th,#adaptiveBreakoutV3Results td,#adaptiveMonteCarloV1Results th,#adaptiveMonteCarloV1Results td,
+#adaptiveWalkForwardV1Results th,#adaptiveWalkForwardV1Results td,#multiMarketResults th,#multiMarketResults td{
+  padding:10px 12px;border-bottom:1px solid rgba(140,170,205,.16);text-align:left;white-space:nowrap;
+}
+#adaptiveBreakoutV1Results th,#adaptiveBreakoutV2Results th,#adaptiveBreakoutV3Results th,
+#adaptiveMonteCarloV1Results th,#adaptiveWalkForwardV1Results th,#multiMarketResults th{
+  color:#9fc5f4;font-weight:700;background:rgba(50,83,125,.18);
+}
+#adaptiveBreakoutV1Results .muted,#adaptiveBreakoutV2Results .muted,#adaptiveBreakoutV3Results .muted,
+#adaptiveMonteCarloV1Results .muted,#adaptiveWalkForwardV1Results .muted,#multiMarketResults .muted{
+  color:#a8bad0;line-height:1.55;
+}
+@media(max-width:600px){
+ #adaptiveBreakoutV1Results,#adaptiveBreakoutV2Results,#adaptiveBreakoutV3Results,#adaptiveMonteCarloV1Results,#adaptiveWalkForwardV1Results,#multiMarketResults{padding:11px;border-radius:12px}
+ #adaptiveBreakoutV1Results .grid,#adaptiveBreakoutV2Results .grid,#adaptiveBreakoutV3Results .grid,#adaptiveMonteCarloV1Results .grid,#adaptiveWalkForwardV1Results .grid,#multiMarketResults .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+}
+
 </style>
 </head>
 <body>
