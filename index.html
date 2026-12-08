@@ -2075,6 +2075,7 @@ document.getElementById("exportStrategyDiscovery")?.addEventListener("click",()=
  a.href=url;a.download="ai-quant-strategy-discovery.csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
 });
 </script>
+<script src="portfolio-risk-audit.js"></script>
 </body>
 </html>
 +money(openRisk.total)+'</h3><small>'+(openRisk.unprotected.length?'UNPROTECTED: '+openRisk.unprotected.length:'SL coverage checked')+'</small></div>',
