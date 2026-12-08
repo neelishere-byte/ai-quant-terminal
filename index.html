@@ -1741,9 +1741,20 @@ document.getElementById("scanPaperSignal")?.addEventListener("click",scanPaperSi
 document.getElementById("preparePaperSignal")?.addEventListener("click",preparePaperSignal);
 
 
+function evaluatePaperSignalJournal(){
+ const rows=JSON.parse(localStorage.getItem("aiQuantSignalJournal")||"[]");
+ if(!Array.isArray(candleData)||candleData.length<6)return rows;
+ const market=document.getElementById("marketSelect")?.value||"current-market",byDate=new Map(candleData.map((c,i)=>[String(c.date),i]));
+ let changed=false;
+ for(const r of rows){if(r.market!==market||r.outcome||r.side==="NONE")continue;const i=byDate.get(String(r.date));if(i===undefined||i+5>=candleData.length)continue;
+  const entry=Number(r.ref),exit=Number(candleData[i+5].close);if(!(entry>0&&exit>0))continue;
+  const ret=(exit/entry-1)*100,dir=r.side==="BUY"?1:-1;r.forward5Return=ret;r.hit=ret*dir>0;r.outcome="EVALUATED";r.evaluatedAt=String(candleData[i+5].date);changed=true;
+ }
+ if(changed)localStorage.setItem("aiQuantSignalJournal",JSON.stringify(rows.slice(-1000)));return rows;
+}
 function renderPaperSignalJournal(){
- const rows=JSON.parse(localStorage.getItem("aiQuantSignalJournal")||"[]"),el=document.getElementById("paperSignalJournalResults");if(!el)return;
- el.innerHTML='<p>'+rows.length+' locally stored scans (last 1,000)</p><div style="overflow:auto"><table><tr><th>Date</th><th>Market</th><th>Signal</th><th>Setup</th><th>Ref</th><th>SL</th><th>TP</th><th>Qty</th><th>Decision</th></tr>'+rows.slice(-20).reverse().map(r=>'<tr>'+[r.date,r.market,r.side,r.setup,r.ref,r.sl??"",r.tp??"",r.qty,r.decision].map(v=>'<td>'+String(v??"")+'</td>').join('')+'</tr>').join('')+'</table></div>';
+ const rows=evaluatePaperSignalJournal(),el=document.getElementById("paperSignalJournalResults");if(!el)return;
+ el.innerHTML='<p>'+rows.length+' locally stored scans (last 1,000)</p><div style="overflow:auto"><table><tr><th>Date</th><th>Market</th><th>Signal</th><th>Setup</th><th>Ref</th><th>SL</th><th>TP</th><th>Qty</th><th>Decision</th><th>5-bar Outcome</th></tr>'+rows.slice(-20).reverse().map(r=>'<tr>'+[r.date,r.market,r.side,r.setup,r.ref,r.sl??"",r.tp??"",r.qty,r.decision,r.outcome?(r.hit?"HIT":"MISS")+" · "+Number(r.forward5Return).toFixed(2)+"%":"PENDING"].map(v=>'<td>'+String(v??"")+'</td>').join('')+'</tr>').join('')+'</table></div>';
 }
 function exportPaperSignalJournal(){
  const rows=JSON.parse(localStorage.getItem("aiQuantSignalJournal")||"[]");if(!rows.length)return;
