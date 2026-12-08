@@ -383,6 +383,13 @@ th{color:var(--mint);font-weight:750;background:#101a2b}
  <textarea id="eventCalendarCsv" rows="5" style="width:100%;font-family:monospace" placeholder="date,event,market,impact&#10;2026-11-05,Fed rate decision,all,high&#10;2026-11-12,US CPI,Gold Futures,high"></textarea>
  <div class="row" style="gap:8px;flex-wrap:wrap"><button id="runEventStudy" type="button">Run Event Study</button><button id="runMarketShockScan" type="button">Scan Market Shocks</button><button id="exportEventLab" type="button">Export Event Lab CSV</button></div>
  <div id="eventLabResults"></div>
+ <div class="card" style="margin-top:16px">
+  <h3>Executive Research Report · Consolidated Decision</h3>
+  <p class="muted">Combines latest strategy walk-forward, portfolio risk, cross-market regime and shock diagnostics. Descriptive research only; no live signal.</p>
+  <button id="buildExecutiveReport" type="button">Build Consolidated Report</button>
+  <button id="exportExecutiveReport" type="button">Export Executive CSV</button>
+  <div id="executiveResearchResults"></div>
+ </div>
 </div>
 </div>
 </div>
@@ -1658,6 +1665,31 @@ function exportEventLab(){
 }
 
 
+
+function buildExecutiveResearchReport(){
+ const wf=window.latestAIStrategyWalkForward||[],risk=window.latestPortfolioRiskAudit,reg=window.latestCrossMarketRegime||[],shocks=window.latestMarketShockScan||[];
+ const tested=wf.filter(x=>x.test),trades=tested.reduce((a,x)=>a+x.test.trades,0),positive=tested.filter(x=>x.test.ret>0).length;
+ const mean=tested.length?tested.reduce((a,x)=>a+x.test.ret,0)/tested.length:0;
+ const status=trades<30?"INSUFFICIENT SAMPLE":(positive/tested.length>=.55&&mean>0?"PROMISING · NEEDS FURTHER VALIDATION":"NO ROBUST EDGE CONFIRMED");
+ const rows=[
+  ["Strategy OOS windows",tested.length],["Strategy OOS trades",trades],["Positive OOS windows",positive],["Mean OOS window return %",mean],["Evidence status",status],
+  ["Markets with strategy tests",new Set(wf.map(x=>x.market)).size],["NO TRADE windows",wf.filter(x=>x.strategy==="NO TRADE").length],
+  ["Portfolio common sessions",risk?.commonSessions??"NOT RUN"],["Portfolio max drawdown %",risk?.maxDD??"NOT RUN"],["Portfolio VaR95 daily %",risk?.var95??"NOT RUN"],
+  ["Regime diagnostic rows",reg.length],["Shock flags",shocks.length]
+ ];
+ window.latestExecutiveResearchReport=rows;
+ const el=document.getElementById("executiveResearchResults");
+ el.innerHTML='<div class="grid">'+[['Decision',status],['OOS Trades',trades],['Positive Windows',positive+'/'+tested.length],['Mean OOS Window Return',mean.toFixed(2)+'%'],['Shock Flags',shocks.length],['Regime Rows',reg.length]].map(([k,v])=>'<div class="metric-card"><span class="muted">'+k+'</span><h3>'+v+'</h3></div>').join('')+'</div><div style="overflow:auto"><table><tr><th>Diagnostic</th><th>Result</th></tr>'+rows.map(r=>'<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>').join('')+'</table></div><p class="muted">Decision is a screening label, not a profitability claim. Test windows are independently reset; mean return is not a compounded portfolio return. Verify assumptions, costs, sample size and out-of-sample integrity before any paper deployment.</p>';
+ return rows;
+}
+function exportExecutiveResearchReport(){
+ const rows=window.latestExecutiveResearchReport||buildExecutiveResearchReport();
+ const csv=[["metric","value"],...rows].map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\\n");
+ const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=url;a.download="ai-quant-executive-research-report.csv";a.click();URL.revokeObjectURL(url);
+}
+document.getElementById("buildExecutiveReport")?.addEventListener("click",buildExecutiveResearchReport);
+document.getElementById("exportExecutiveReport")?.addEventListener("click",exportExecutiveResearchReport);
+
 function runAllResearchSuite(){
  const status=document.getElementById("allResearchStatus");
  const tasks=[
@@ -1671,7 +1703,7 @@ function runAllResearchSuite(){
  try{
   for(const [name,fn] of tasks){fn();done.push(name);}
   if(document.getElementById("eventCalendarCsv")?.value.trim()){runEventStudy();done.push("User-supplied event study");}
-  status.textContent="Completed "+done.length+" modules: "+done.join(" · ")+". Review each result panel and export its CSV.";
+  buildExecutiveResearchReport();\n  status.textContent="Completed "+done.length+" modules + consolidated executive report: "+done.join(" · ")+". Review results and export CSV.";
  }catch(err){status.textContent="Stopped after "+done.length+" modules. Error: "+String(err?.message||err);}
 }
 
