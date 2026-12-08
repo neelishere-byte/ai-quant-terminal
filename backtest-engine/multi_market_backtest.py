@@ -83,36 +83,28 @@ def run_slice(candles: list[dict[str, Any]], start: int, end: int, cfg: dict[str
     fee_rate = cfg["fee_bps"] / 10000.0
     slip_rate = cfg["slippage_bps"] / 10000.0
 
+    def close_position(c: dict[str, Any], raw_exit: float, reason: str) -> None:
+        nonlocal equity, position
+        fill = raw_exit * (1.0 - slip_rate)
+        gross = (fill - position["entry"]) * position["units"]
+        exit_fee = fill * position["units"] * fee_rate
+        net = gross - exit_fee - position["entry_fee"]
+        equity += net
+        trades.append({
+            "entry_date": position["entry_date"], "exit_date": c["date"],
+            "entry": round(position["entry"], 6), "exit": round(fill, 6),
+            "units": round(position["units"], 8), "reason": reason,
+            "gross_pnl": round(gross, 2),
+            "fees": round(position["entry_fee"] + exit_fee, 2),
+            "net_pnl": round(net, 2),
+            "return_pct_on_equity_at_entry": round(net / position["equity_at_entry"] * 100, 3)
+        })
+        position = None
+
     for i in range(max(start, 50), end):
         c = candles[i]
-        # Position opened at today's open can be stopped/targeted within today's range.
-        if position is not None:
-            exit_price, reason = None, None
-            if float(c["low"]) <= position["stop"]:
-                exit_price, reason = position["stop"], "stop"
-            elif float(c["high"]) >= position["target"]:
-                exit_price, reason = position["target"], "target"
-            elif closes[i] < fast[i]:
-                exit_price, reason = closes[i], "trend_exit"
-            if exit_price is not None:
-                fill = exit_price * (1.0 - slip_rate)
-                gross = (fill - position["entry"]) * position["units"]
-                exit_fee = fill * position["units"] * fee_rate
-                net = gross - exit_fee - position["entry_fee"]
-                equity += net
-                trades.append({
-                    "entry_date": position["entry_date"], "exit_date": c["date"],
-                    "entry": round(position["entry"], 6), "exit": round(fill, 6),
-                    "units": round(position["units"], 8), "reason": reason,
-                    "gross_pnl": round(gross, 2),
-                    "fees": round(position["entry_fee"] + exit_fee, 2),
-                    "net_pnl": round(net, 2),
-                    "return_pct_on_equity_at_entry": round(net / position["equity_at_entry"] * 100, 3)
-                })
-                position = None
-                curve.append(equity)
-
-        # Previous candle's completed data determines today's entry.
+        # Prior completed candle drives today's open entry. Check today's range
+        # immediately after entry so same-session stop/target events are not skipped.
         if position is None and i > 50 and i - 1 >= start:
             prev = i - 1
             crossed_up = closes[prev] > slow[prev] and closes[prev - 1] <= slow[prev - 1]
@@ -127,31 +119,43 @@ def run_slice(candles: list[dict[str, Any]], start: int, end: int, cfg: dict[str
                 units_by_cash = equity / (entry * (1.0 + fee_rate))
                 units = min(units_by_risk, units_by_cash)
                 if units > 0 and math.isfinite(units):
-                    entry_fee = entry * units * fee_rate
                     position = {
                         "entry": entry, "entry_date": c["date"], "units": units,
                         "stop": entry - stop_distance,
                         "target": entry + cfg["target_atr"] * vol,
-                        "entry_fee": entry_fee, "equity_at_entry": equity
+                        "entry_fee": entry * units * fee_rate, "equity_at_entry": equity
                     }
-        # Daily realized-equity curve; no unrealized mark-to-market is implied.
+
+        if position is not None:
+            day_open, day_low, day_high = float(c["open"]), float(c["low"]), float(c["high"])
+            exit_price, reason = None, None
+            # Stop gap is filled at the worse open; stop wins if both barriers are touched.
+            if day_open <= position["stop"]:
+                exit_price, reason = day_open, "stop_gap"
+            elif day_open >= position["target"]:
+                exit_price, reason = position["target"], "target_gap"
+            elif day_low <= position["stop"]:
+                exit_price, reason = position["stop"], "stop"
+            elif day_high >= position["target"]:
+                exit_price, reason = position["target"], "target"
+            elif closes[i] < fast[i]:
+                exit_price, reason = closes[i], "trend_exit"
+            if exit_price is not None:
+                close_position(c, exit_price, reason)
+
+        # Daily mark-to-market equity includes estimated exit costs.
+        if position is None:
+            curve.append(equity)
+        else:
+            mark = closes[i] * (1.0 - slip_rate)
+            unrealized = (mark - position["entry"]) * position["units"]
+            estimated_exit_fee = mark * position["units"] * fee_rate
+            curve.append(equity + unrealized - estimated_exit_fee - position["entry_fee"])
+
     if position is not None:
         c = candles[end - 1]
-        fill = float(c["close"]) * (1.0 - slip_rate)
-        gross = (fill - position["entry"]) * position["units"]
-        exit_fee = fill * position["units"] * fee_rate
-        net = gross - exit_fee - position["entry_fee"]
-        equity += net
-        trades.append({
-            "entry_date": position["entry_date"], "exit_date": c["date"],
-            "entry": round(position["entry"], 6), "exit": round(fill, 6),
-            "units": round(position["units"], 8), "reason": "period_end",
-            "gross_pnl": round(gross, 2),
-            "fees": round(position["entry_fee"] + exit_fee, 2),
-            "net_pnl": round(net, 2),
-            "return_pct_on_equity_at_entry": round(net / position["equity_at_entry"] * 100, 3)
-        })
-        curve.append(equity)
+        close_position(c, float(c["close"]), "period_end")
+        curve[-1] = equity
     return {"metrics": metrics(equity, curve, trades), "trades": trades}
 
 
