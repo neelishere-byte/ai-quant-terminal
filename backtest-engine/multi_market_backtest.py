@@ -85,9 +85,9 @@ def run_slice(candles: list[dict[str, Any]], start: int, end: int, cfg: dict[str
 
     def close_position(c: dict[str, Any], raw_exit: float, reason: str) -> None:
         nonlocal equity, position
-        fill = raw_exit * (1.0 - slip_rate)
+        fill = raw_exit - abs(raw_exit) * slip_rate
         gross = (fill - position["entry"]) * position["units"]
-        exit_fee = fill * position["units"] * fee_rate
+        exit_fee = abs(fill) * position["units"] * fee_rate
         net = gross - exit_fee - position["entry_fee"]
         equity += net
         trades.append({
@@ -112,7 +112,7 @@ def run_slice(candles: list[dict[str, Any]], start: int, end: int, cfg: dict[str
             vol = ranges[prev]
             if crossed_up and trend_ok and math.isfinite(vol) and vol > 0:
                 raw_entry = float(c["open"])
-                entry = raw_entry * (1.0 + slip_rate)
+                entry = raw_entry + abs(raw_entry) * slip_rate
                 stop_distance = cfg["stop_atr"] * vol
                 risk_cash = equity * cfg["risk_pct"] / 100.0
                 units_by_risk = risk_cash / stop_distance
@@ -123,7 +123,7 @@ def run_slice(candles: list[dict[str, Any]], start: int, end: int, cfg: dict[str
                         "entry": entry, "entry_date": c["date"], "units": units,
                         "stop": entry - stop_distance,
                         "target": entry + cfg["target_atr"] * vol,
-                        "entry_fee": entry * units * fee_rate, "equity_at_entry": equity
+                        "entry_fee": abs(entry) * units * fee_rate, "equity_at_entry": equity
                     }
 
         if position is not None:
@@ -147,9 +147,9 @@ def run_slice(candles: list[dict[str, Any]], start: int, end: int, cfg: dict[str
         if position is None:
             curve.append(equity)
         else:
-            mark = closes[i] * (1.0 - slip_rate)
+            mark = closes[i] - abs(closes[i]) * slip_rate
             unrealized = (mark - position["entry"]) * position["units"]
-            estimated_exit_fee = mark * position["units"] * fee_rate
+            estimated_exit_fee = abs(mark) * position["units"] * fee_rate
             curve.append(equity + unrealized - estimated_exit_fee - position["entry_fee"])
 
     if position is not None:
