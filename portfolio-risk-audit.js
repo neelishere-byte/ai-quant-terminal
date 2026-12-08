@@ -255,3 +255,56 @@ function initPortfolioMonteCarlo(){
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(initPortfolioMonteCarlo,900));else setTimeout(initPortfolioMonteCarlo,900);
 })();
+
+(function(){
+function initIntegratedPortfolioStress(){
+ if(document.getElementById("integratedPortfolioStress"))return;
+ const anchor=document.getElementById("portfolioMonteCarloLab")||document.getElementById("multiMarketAllocator")||document.querySelector("footer");
+ if(!anchor)return;
+ const p=document.createElement("section");p.id="integratedPortfolioStress";p.className="panel";
+ p.style.cssText="margin:22px 0;padding:20px;border:1px solid var(--border,#334155);border-radius:16px;background:var(--card,rgba(15,23,42,.55))";
+ p.innerHTML='<h2 style="margin:0 0 6px">Integrated Portfolio Stress & Capital Allocation</h2><p class="muted" style="margin:0 0 14px">Uses aligned bundled historical daily returns across available markets. Calculates capped inverse-volatility capital weights, covariance-based portfolio risk and historical 1-day / 5-day loss stress. Research only — no broker orders.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px"><label>Portfolio capital ($)<input id="ipsCapital" type="number" min="1" value="10000" step="100" style="width:100%"></label><label>Risk budget (%)<input id="ipsBudget" type="number" min="0.1" max="100" value="1" step="0.1" style="width:100%"></label><label>Per-market allocation cap (%)<input id="ipsCap" type="number" min="5" max="100" value="35" step="1" style="width:100%"></label><label>Stress multiplier<input id="ipsShock" type="number" min="1" max="5" value="1.5" step="0.1" style="width:100%"></label></div><div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0"><button id="ipsRun" type="button">Run Integrated Stress Test</button><button id="ipsCsv" type="button" class="secondary">Export Allocation & Stress CSV</button></div><div id="ipsSummary" class="muted" aria-live="polite">Ready · load bundled historical data to calculate allocation and stress.</div><div style="overflow:auto;margin-top:12px"><table style="width:100%;border-collapse:collapse;min-width:600px"><thead><tr><th style="text-align:left;padding:8px">Market</th><th style="text-align:right;padding:8px">Ann. volatility</th><th style="text-align:right;padding:8px">Capital weight</th><th style="text-align:right;padding:8px">Capital amount</th><th style="text-align:right;padding:8px">Risk contribution</th></tr></thead><tbody id="ipsRows"><tr><td colspan="5" class="muted">Run the analysis to populate markets.</td></tr></tbody></table></div><p id="ipsNote" class="muted" style="margin:12px 0 0">Stress results are historical observations, not worst-case limits or forecasts. Fees, slippage, funding, liquidity and contract sizing are excluded.</p>';
+ anchor.insertAdjacentElement("afterend",p);
+ const $=id=>document.getElementById(id);let last=null;
+ const avg=a=>a.reduce((s,x)=>s+x,0)/a.length;
+ function weightsFromVol(vol,cap){
+  const raw=vol.map(v=>1/Math.max(v,1e-8)),w=Array(vol.length).fill(0),fixed=Array(vol.length).fill(false);let remaining=1;
+  for(let pass=0;pass<vol.length+1;pass++){const total=raw.reduce((s,v,i)=>s+(!fixed[i]?v:0),0);if(total<=0)break;let capped=false;
+   raw.forEach((v,i)=>{if(!fixed[i]&&remaining*v/total>cap){w[i]=cap;fixed[i]=true;remaining-=cap;capped=true}});
+   if(!capped){raw.forEach((v,i)=>{if(!fixed[i])w[i]=remaining*v/total});remaining=0;break}
+  }
+  return {w,unallocated:Math.max(0,remaining)};
+ }
+ function run(){
+  try{
+   const capital=Number($("ipsCapital").value),budgetPct=Number($("ipsBudget").value),capPct=Number($("ipsCap").value),shock=Number($("ipsShock").value);
+   if(!(capital>0&&budgetPct>0&&budgetPct<=100&&capPct>=5&&capPct<=100&&shock>=1&&shock<=5))throw new Error("Inputs check karein: capital, risk budget, allocation cap aur stress multiplier valid hone chahiye.");
+   if(typeof dashboardMarketData==="undefined"||!dashboardMarketData)throw new Error("Bundled historical market data abhi available nahi hai.");
+   const configs=[["gold_futures","Gold Futures"],["silver","Silver"],["crude_oil","Crude Oil"],["nifty50","NIFTY 50"],["bitcoin","Bitcoin"]];
+   const series={};
+   configs.forEach(([key,name])=>{const raw=dashboardMarketData[key]?.candles;if(!Array.isArray(raw))return;const rows=raw.map(x=>({date:String(x.date||""),close:Number(x.close)})).filter(x=>x.date&&Number.isFinite(x.close)&&x.close>0).sort((a,b)=>a.date.localeCompare(b.date));const map={};for(let i=1;i<rows.length;i++)map[rows[i].date]=rows[i].close/rows[i-1].close-1;if(Object.keys(map).length>=100)series[name]=map});
+   const names=Object.keys(series);if(names.length<2)throw new Error("Kam se kam 2 markets ka 100+ daily return data chahiye.");
+   const sets=names.map(n=>new Set(Object.keys(series[n]))),dates=[...sets[0]].filter(d=>sets.every(x=>x.has(d))).sort();if(dates.length<100)throw new Error("Markets ke beech 100+ aligned daily returns nahi mile.");
+   const R=names.map(n=>dates.map(d=>series[n][d])),vol=R.map(a=>{const m=avg(a);return Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/(a.length-1))*Math.sqrt(252)*100});
+   const cap=capPct/100,alloc=weightsFromVol(vol,cap),w=alloc.w;
+   const cov=R.map((a,i)=>R.map((b,j)=>{const ma=avg(a),mb=avg(b);return a.reduce((s,x,k)=>s+(x-ma)*(b[k]-mb),0)/(a.length-1)*252}));
+   const pv=Math.sqrt(Math.max(0,w.reduce((s,wi,i)=>s+w.reduce((z,wj,j)=>z+wi*wj*cov[i][j],0),0)));
+   const mrc=w.map((wi,i)=>pv>0?wi*w.reduce((s,wj,j)=>s+wj*cov[i][j],0)/pv:0),riskTotal=mrc.reduce((s,x)=>s+x,0);
+   const port=dates.map((d,k)=>w.reduce((s,wi,i)=>s+wi*R[i][k],0));
+   let worst1=0,worst5=0;for(let i=0;i<port.length;i++){worst1=Math.min(worst1,port[i]);if(i>=4){let cum=1;for(let j=i-4;j<=i;j++)cum*=1+port[j];worst5=Math.min(worst5,cum-1)}}
+   const budget=capital*budgetPct/100,stress1=Math.abs(Math.min(0,worst1))*capital*shock,stress5=Math.abs(Math.min(0,worst5))*capital*shock;
+   const rows=names.map((name,i)=>({name,vol:vol[i],weight:w[i],capital:w[i]*capital,riskShare:riskTotal>0?mrc[i]/riskTotal:0}));
+   $("ipsRows").innerHTML=rows.map(x=>'<tr><td style="padding:8px">'+x.name+'</td><td style="padding:8px;text-align:right">'+x.vol.toFixed(2)+'%</td><td style="padding:8px;text-align:right">'+(x.weight*100).toFixed(1)+'%</td><td style="padding:8px;text-align:right">$'+x.capital.toFixed(2)+'</td><td style="padding:8px;text-align:right">'+(x.riskShare*100).toFixed(1)+'%</td></tr>').join("");
+   const cards=[["Markets / history",names.length+" · "+dates[0]+" → "+dates[dates.length-1]],["Portfolio annualized volatility",pv.toFixed(2)+"%"],["Risk budget","$"+budget.toFixed(2)],["Worst historical 1-day loss","$"+stress1.toFixed(2)],["Worst historical 5-day loss","$"+stress5.toFixed(2)],["1-day stress vs budget",(budget>0?stress1/budget*100:0).toFixed(1)+"%"],["5-day stress vs budget",(budget>0?stress5/budget*100:0).toFixed(1)+"%"],["Unallocated capital",(alloc.unallocated*100).toFixed(1)+"%"]];
+   $("ipsSummary").innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">'+cards.map(x=>'<div class="card"><small>'+x[0]+'</small><h3 style="font-size:1.05rem">'+x[1]+'</h3></div>').join("")+'</div>';
+   $("ipsNote").textContent="Historical sample: "+dates.length+" aligned sessions. Inverse-volatility weights capped at "+capPct+"% per market; any residual is left unallocated. Risk contribution uses the full sample covariance matrix. Stress loss = worst observed portfolio 1-day / rolling 5-day return × capital × "+shock.toFixed(1)+"; compare with the selected risk budget of $"+budget.toFixed(2)+". Not a maximum-loss guarantee.";
+   last={rows,dates,names,volatility:pv,budget,stress1,stress5,worst1,worst5,shock,capital,budgetPct,capPct,weights:w};
+  }catch(e){$("ipsSummary").textContent=e.message||String(e)}
+ }
+ $("ipsRun").addEventListener("click",run);
+ ["ipsCapital","ipsBudget","ipsCap","ipsShock"].forEach(id=>$(id).addEventListener("change",()=>{if(last)run()}));
+ $("ipsCsv").addEventListener("click",()=>{if(!last)run();if(!last)return;const rows=[["Market","Annualized volatility pct","Capital weight pct","Capital amount","Risk contribution pct"],...last.rows.map(x=>[x.name,x.vol,(x.weight*100).toFixed(3),x.capital.toFixed(2),(x.riskShare*100).toFixed(3)]),[],["Metric","Value"],["Aligned start",last.dates[0]],["Aligned end",last.dates[last.dates.length-1]],["Portfolio annualized volatility pct",last.volatility],["Risk budget USD",last.budget],["Worst historical 1-day return pct",last.worst1*100],["Worst historical 5-day return pct",last.worst5*100],["Stress multiplier",last.shock],["Stressed 1-day loss USD",last.stress1],["Stressed 5-day loss USD",last.stress5]];const csv=rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="integrated-portfolio-stress-allocation.csv";a.click();URL.revokeObjectURL(url)});
+ run();
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(initIntegratedPortfolioStress,1100));else setTimeout(initIntegratedPortfolioStress,1100);
+})();
