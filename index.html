@@ -307,7 +307,7 @@ th{color:var(--mint);font-weight:750;background:#101a2b}
   <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button id="runAdaptiveWalkForwardV1" type="button">Run 3-Window Walk-Forward Test</button></div>
   <div id="adaptiveWalkForwardV1Results"></div>
 
-  <div id="btStatus" class="status">Waiting for a CSV file.</div>
+  <div id="btStatus" class="status">CSV upload backtest: waiting for a CSV file. Other strategy tests report in their own result panels above.</div>
   <div id="btResults" class="grid"></div>
   <div id="btTrades"></div>
   <button id="downloadTrades" type="button" style="display:none">Download trades CSV</button>
@@ -1450,8 +1450,14 @@ function runAdaptiveWalkForwardV1(){
 document.getElementById("runAdaptiveWalkForwardV1")?.addEventListener("click",runAdaptiveWalkForwardV1);
 
 function runAdaptiveMonteCarloV1(){
- const out=document.getElementById("adaptiveMonteCarloV1Results"),r=window.latestAdaptiveBreakoutV1;
- if(!r||!Array.isArray(r.trades)||r.trades.length<5){out.innerHTML='<p class="muted">Pehle V1 backtest run karo; kam se kam 5 closed trades chahiye.</p>';return;}
+ const out=document.getElementById("adaptiveMonteCarloV1Results");
+ let r=window.latestAdaptiveBreakoutV1;
+ if(!r||!Array.isArray(r.trades)||r.trades.length<5){
+  out.innerHTML='<p class="muted">V1 baseline automatically run ho raha hai…</p>';
+  r=runAdaptiveBreakoutV1({startIndex:201,endIndex:candleData.length-1,capital:Number(document.getElementById("btCapital")?.value||10000),quiet:true});
+  window.latestAdaptiveBreakoutV1=r;
+ }
+ if(!r||!Array.isArray(r.trades)||r.trades.length<5){out.innerHTML='<p class="muted">Monte Carlo unavailable: V1 baseline produced fewer than 5 closed trades.</p>';return;}
  const rs=r.trades.map(t=>Number(t.rMultiple)).filter(Number.isFinite);
  if(rs.length<5){out.textContent="Valid trade R-multiples insufficient.";return;}
  let seed=20261208;const rand=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;};
@@ -1468,7 +1474,7 @@ function runAdaptiveMonteCarloV1(){
  const quant=(a,q)=>{const z=[...a].sort((x,y)=>x-y);return z[Math.min(z.length-1,Math.floor((z.length-1)*q))];};
  const rets=results.map(x=>x.ret),dds=results.map(x=>x.dd),neg=rets.filter(x=>x<0).length;
  const fmt=x=>x.toFixed(2);
- out.innerHTML='<p><b>Monte Carlo · '+paths+' deterministic bootstrap paths</b></p><p class="muted">Resamples completed V1 trade R-multiples with replacement; applies 0.25% current-equity risk per sampled trade. This estimates sequence sensitivity only, not future probability. It inherits historical strategy/data assumptions and small-sample bias.</p><div class="grid"><div class="card"><small>5th percentile return</small><div class="price">'+fmt(quant(rets,.05))+'%</div></div><div class="card"><small>Median return</small><div class="price">'+fmt(quant(rets,.50))+'%</div></div><div class="card"><small>95th percentile return</small><div class="price">'+fmt(quant(rets,.95))+'%</div></div><div class="card"><small>Negative paths</small><div class="price">'+fmt(neg/paths*100)+'%</div></div><div class="card"><small>Median max drawdown</small><div class="price">'+fmt(-quant(dds.map(x=>-x),.50))+'%</div></div><div class="card"><small>95th percentile DD magnitude</small><div class="price">'+fmt(quant(dds.map(x=>-x),.95))+'%</div></div></div><p class="muted">'+(rs.length<30?'CAUTION: Only '+rs.length+' trades; bootstrap distribution is highly unreliable. ':'Trade sample: '+rs.length+'. ')+'Seed fixed for repeatability. R multiples include the strategy simulator\'s recorded fees. Does not prove predictive edge.</p>';
+ out.innerHTML='<p><b>Monte Carlo · '+paths+' deterministic bootstrap paths</b></p><p class="muted">Resamples completed V1 trade R-multiples with replacement; applies 0.25% current-equity risk per sampled trade. V1 baseline auto-runs if needed. This estimates sequence sensitivity only, not future probability. It inherits historical strategy/data assumptions and small-sample bias.</p><div class="grid"><div class="card"><small>5th percentile return</small><div class="price">'+fmt(quant(rets,.05))+'%</div></div><div class="card"><small>Median return</small><div class="price">'+fmt(quant(rets,.50))+'%</div></div><div class="card"><small>95th percentile return</small><div class="price">'+fmt(quant(rets,.95))+'%</div></div><div class="card"><small>Negative paths</small><div class="price">'+fmt(neg/paths*100)+'%</div></div><div class="card"><small>Median max drawdown</small><div class="price">'+fmt(-quant(dds.map(x=>-x),.50))+'%</div></div><div class="card"><small>95th percentile DD magnitude</small><div class="price">'+fmt(quant(dds.map(x=>-x),.95))+'%</div></div></div><p class="muted">'+(rs.length<30?'CAUTION: Only '+rs.length+' trades; bootstrap distribution is highly unreliable. ':'Trade sample: '+rs.length+'. ')+'Seed fixed for repeatability. R multiples include the strategy simulator\'s recorded fees. Does not prove predictive edge.</p>';
  window.latestAdaptiveMonteCarloV1={paths,tradeCount:rs.length,negativePathPct:neg/paths*100,p05:quant(rets,.05),median:quant(rets,.5),p95:quant(rets,.95),medianDD:quant(dds.map(x=>-x),.5),dd95:quant(dds.map(x=>-x),.95)};
 }
 document.getElementById("runAdaptiveMonteCarloV1")?.addEventListener("click",runAdaptiveMonteCarloV1);
