@@ -300,6 +300,8 @@ th{color:var(--mint);font-weight:750;background:#101a2b}
   <div id="adaptiveBreakoutV1Results"></div>
   <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button id="runAdaptiveBreakoutV2" type="button">Run V2 Trend-Capture Candidate (70/30 OOS)</button></div>
   <div id="adaptiveBreakoutV2Results"></div>
+  <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button id="runAdaptiveBreakoutV3" type="button">Run V3 Broad-Regime Candidate (70/30)</button></div>
+  <div id="adaptiveBreakoutV3Results"></div>
   <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button id="runAdaptiveMonteCarloV1" type="button">Run Deterministic Monte Carlo (500 paths)</button></div>
   <div id="adaptiveMonteCarloV1Results"></div>
   <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><button id="runAdaptiveWalkForwardV1" type="button">Run 3-Window Walk-Forward Test</button></div>
@@ -1382,11 +1384,11 @@ function runAdaptiveBreakoutV1(options={}){
    if(dayRealized<=-dayStartEquity*0.01){blockedDaily++;continue;}
    let top=-Infinity;for(let j=i-look-1;j<=i-2;j++)top=Math.max(top,d[j].high);
    const rangeExpansion=Number.isFinite(a)&&a>0&&tr[i-1]>=expansionMult*a;
-   const trend=e50[i-1]>e200[i-1]&&e50[i-1]>e50[Math.max(0,i-6)];
+   const trend=cfg.trendMode==="broad"?(cl[i-1]>e200[i-1]&&e200[i-1]>e200[Math.max(0,i-10)]):(e50[i-1]>e200[i-1]&&e50[i-1]>e50[Math.max(0,i-6)]);
    const regime=adx[i-1]>=minAdx;
    const breakout=prev.close>top;
    if(breakout&&trend&&regime&&rangeExpansion){signals++;const entry=bar.open,stop=entry-stopAtr*a,unitRisk=entry-stop;
-    if(Number.isFinite(unitRisk)&&unitRisk>0){const riskCash=equity*riskPct,qty=Math.min(riskCash/unitRisk,equity/entry);if(qty>0&&Number.isFinite(qty)){const entryFee=cost*qty*entry;equity-=entryFee;dayRealized-=entryFee;pos={entry,stop,initialRisk:unitRisk,qty,remaining:qty,realized:-entryFee,riskBudget:riskCash,date:bar.date,entryIndex:i,highest:bar.high,partial:false};if(bar.low<=stop){closePosition(stop,pos.remaining,"Entry-bar stop (conservative)",bar.date);}else if(pos&&bar.high>=entry+partialR*unitRisk&&bar.low>entry){closePosition(entry+2*unitRisk,qty*0.5,"Entry-bar "+partialR+"R partial",bar.date);if(pos){pos.partial=true;pos.stop=Math.max(pos.stop,entry);partialCount++;}}}}
+    if(Number.isFinite(unitRisk)&&unitRisk>0){const riskCash=equity*riskPct,qty=Math.min(riskCash/unitRisk,equity/entry);if(qty>0&&Number.isFinite(qty)){const entryFee=cost*qty*entry;equity-=entryFee;dayRealized-=entryFee;pos={entry,stop,initialRisk:unitRisk,qty,remaining:qty,realized:-entryFee,riskBudget:riskCash,date:bar.date,entryIndex:i,highest:bar.high,partial:false};if(bar.low<=stop){closePosition(stop,pos.remaining,"Entry-bar stop (conservative)",bar.date);}else if(pos&&bar.high>=entry+partialR*unitRisk&&bar.low>entry){closePosition(entry+partialR*unitRisk,qty*0.5,"Entry-bar "+partialR+"R partial",bar.date);if(pos){pos.partial=true;pos.stop=Math.max(pos.stop,entry);partialCount++;}}}}
    }
   }
  }
@@ -1418,7 +1420,23 @@ function runAdaptiveBreakoutV2(){
  window.latestAdaptiveBreakoutV2={config,train,test};
  out.innerHTML='<p><b>V2 fixed-rule candidate · parameters frozen before unseen test</b></p><p class="muted">Hypothesis: a 20-bar breakout, slightly less restrictive trend/expansion filter, wider initial/trailing stops and later partial booking may capture longer gold trends. 70% chronological development / 30% unseen test. No parameter search is performed in this run.</p><div class="grid"><div class="card"><small>Training · '+train.start+' → '+train.end+'</small><div class="price">'+fmt(train.returnPct)+'%</div><small>'+train.trades.length+' trades · PF '+fmt(train.pf)+' · DD '+fmt(train.maxDD)+'%</small></div><div class="card"><small>Unseen test · '+test.start+' → '+test.end+'</small><div class="price">'+fmt(test.returnPct)+'%</div><small>'+test.trades.length+' trades · PF '+fmt(test.pf)+' · DD '+fmt(test.maxDD)+'%</small></div><div class="card"><small>Unseen Buy &amp; Hold</small><div class="price">'+fmt(test.buyHold)+'%</div><small>Same test dates</small></div></div><p class="muted">'+(test.trades.length<30?'CAUTION: Fewer than 30 unseen trades; performance evidence is weak.':'Unseen sample has 30+ trades; still validate across additional markets and costs.')+' Generic units, long-only, simplified 0.05% per-side costs. Not broker contract sizing.</p><div class="grid"><div class="card"><small>V2 market exposure · train / test</small><div class="price">'+fmt(train.exposurePct)+'% / '+fmt(test.exposurePct)+'%</div><small>Share of bars with an open position</small></div><div class="card"><small>Bull-trend participation · train / test</small><div class="price">'+fmt(train.bullCapturePct)+'% / '+fmt(test.bullCapturePct)+'%</div><small>Share of EMA50 above EMA200 bars captured while invested</small></div><div class="card"><small>Buy &amp; Hold after costs · unseen</small><div class="price">'+fmt(test.buyHoldNet)+'%</div><small>Full initial capital invested; 0.05% per side</small></div></div><div style="overflow:auto"><table style="width:100%;border-collapse:collapse;text-align:left"><tr><th>Metric</th><th>Train</th><th>Unseen test</th></tr><tr><td>Return</td><td>'+fmt(train.returnPct)+'%</td><td>'+fmt(test.returnPct)+'%</td></tr><tr><td>Trades</td><td>'+train.trades.length+'</td><td>'+test.trades.length+'</td></tr><tr><td>Win rate</td><td>'+fmt(train.winRate)+'%</td><td>'+fmt(test.winRate)+'%</td></tr><tr><td>Profit factor</td><td>'+fmt(train.pf)+'</td><td>'+fmt(test.pf)+'</td></tr><tr><td>Max DD</td><td>'+fmt(train.maxDD)+'%</td><td>'+fmt(test.maxDD)+'%</td></tr></table></div>';
 }
+
 document.getElementById("runAdaptiveBreakoutV2")?.addEventListener("click",runAdaptiveBreakoutV2);
+
+function runAdaptiveBreakoutV3(){
+ const out=document.getElementById("adaptiveBreakoutV3Results"),n=candleData.length;
+ if(n<700){out.textContent="V3 requires at least 700 historical candles.";return;}
+ const split=Math.floor(n*.7),capital=Number(document.getElementById("btCapital")?.value||10000);
+ // Exploratory rule change: broad price-above-rising-EMA200 regime; not optimized on the test window.
+ const config={name:"V3 Broad-Regime Trend Capture",trendMode:"broad",lookback:20,minAdx:15,expansionMult:0.75,stopAtr:3,trailAtr:5,partialR:3,timeExitBars:220};
+ const train=runAdaptiveBreakoutV1({startIndex:201,endIndex:split-1,capital,config,quiet:true});
+ const test=runAdaptiveBreakoutV1({startIndex:split,endIndex:n-1,capital,config,quiet:true});
+ const fmt=x=>Number.isFinite(x)?x.toFixed(2):"∞";
+ window.latestAdaptiveBreakoutV3={config,train,test};
+ const rows=[["Return",train.returnPct,test.returnPct],["Trades",train.trades.length,test.trades.length],["Win rate",train.winRate,test.winRate],["Profit factor",train.pf,test.pf],["Max drawdown",train.maxDD,test.maxDD],["Market exposure",train.exposurePct,test.exposurePct],["Bull-trend participation",train.bullCapturePct,test.bullCapturePct],["Buy & Hold (gross)",null,test.buyHold],["Buy & Hold (after costs)",null,test.buyHoldNet]];
+ out.innerHTML='<p><b>V3 exploratory candidate · broad bullish regime</b></p><p class="muted">Change from V2: entries may trigger when price is above a rising EMA200, rather than requiring EMA50 above EMA200 and rising. Breakout/ADX/range-expansion filters remain. This is a research candidate, not a live signal. The final 30% has been viewed in earlier V1/V2 experiments, so this is NOT a fresh untouched holdout; independent forward validation is still required.</p><div class="grid"><div class="card"><small>Training · '+train.start+' → '+train.end+'</small><div class="price">'+fmt(train.returnPct)+'%</div><small>'+train.trades.length+' trades · PF '+fmt(train.pf)+' · DD '+fmt(train.maxDD)+'%</small></div><div class="card"><small>Exploratory test · '+test.start+' → '+test.end+'</small><div class="price">'+fmt(test.returnPct)+'%</div><small>'+test.trades.length+' trades · PF '+fmt(test.pf)+' · DD '+fmt(test.maxDD)+'%</small></div></div><div style="overflow:auto"><table style="width:100%;border-collapse:collapse;text-align:left"><tr><th>Metric</th><th>Train</th><th>Test</th></tr>'+rows.map(r=>'<tr><td>'+r[0]+'</td><td>'+(r[1]===null?'—':fmt(r[1])+(r[0]==="Trades"?'':r[0].includes("rate")||r[0].includes("Return")||r[0].includes("drawdown")||r[0].includes("exposure")||r[0].includes("participation")?'%':''))+'</td><td>'+fmt(r[2])+(r[0]==="Trades"?'':r[0].includes("rate")||r[0].includes("Return")||r[0].includes("drawdown")||r[0].includes("exposure")||r[0].includes("participation")?'%':'')+'</td></tr>').join("")+'</table></div><p class="muted">Risk 0.25% per trade; simplified costs 0.05% per side; long-only generic units. Do not deploy based on this result. Compare trade count, exposure, net return and drawdown together.</p>';
+}
+document.getElementById("runAdaptiveBreakoutV3")?.addEventListener("click",runAdaptiveBreakoutV3);
 
 function runAdaptiveWalkForwardV1(){
  const out=document.getElementById("adaptiveWalkForwardV1Results"),d=candleData;
