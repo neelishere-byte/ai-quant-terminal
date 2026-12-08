@@ -2750,10 +2750,30 @@ document.getElementById("exportStrategyDiscovery")?.addEventListener("click",()=
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&layer.classList.contains("is-open"))closeWorkspace();});
   document.body.append(layer);
 
-  // Make the home dashboard concise without removing its live KPI bindings.
-  const hero=main.querySelector(".hero");
-  if(hero){const p=hero.querySelector("p");if(p)p.textContent="Global markets, quantitative research and demo trading — organized into focused workspaces."; }
-  const kpis=main.querySelector("#overviewKpis");if(kpis)kpis.style.gridTemplateColumns="repeat(auto-fit,minmax(145px,1fr))";
+  // HOME MUST CONTAIN ONLY THE SMALL HEADER AND WORKSPACE LAUNCH CARDS.
+  // Move all metrics, status reports and result panels out of the landing view.
+  ["overviewKpis","release-scope"].forEach(id=>{
+    const node=document.getElementById(id);
+    if(node)node.remove();
+  });
+  const status=main.querySelector(":scope > .status");
+  if(status){status.textContent="● SYSTEM ONLINE  ·  DEMO ONLY  ·  LIVE ORDERS DISABLED";status.style.margin="8px 0";status.style.padding="7px 11px";status.style.fontSize="11px";}
+  const hero=main.querySelector(":scope > .hero");
+  if(hero){
+    hero.style.padding="14px 18px";
+    hero.style.margin="8px 0 16px";
+    const p=hero.querySelector("p");
+    if(p)p.textContent="Global markets · Quant research · Paper trading";
+    const kicker=hero.querySelector(".hero-kicker");
+    if(kicker)kicker.textContent="AI QUANT TERMINAL 3.0";
+    const h=hero.querySelector("h2");
+    if(h)h.textContent="Dashboard";
+  }
+  launcher.querySelector(".aqt-home-title p").textContent="Choose a card to open its complete workspace. Code, reports, results and tools are hidden until opened.";
+  const badge=launcher.querySelector(".badge-lite");
+  if(badge)badge.textContent=defs.length+" WORKSPACES";
+  launcher.style.margin="12px 0 24px";
+  main.style.paddingTop="10px";
 })();
 </script>
 
