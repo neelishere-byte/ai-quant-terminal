@@ -509,3 +509,35 @@ function initEventImpactResearch(){
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(initEventImpactResearch,2500));else setTimeout(initEventImpactResearch,2500);
 })();
+(function(){
+function initEventControlStudy(){
+ if(document.getElementById("eventControlStudy"))return;
+ const anchor=document.getElementById("eventImpactResearch");if(!anchor)return;
+ const p=document.createElement("section");p.id="eventControlStudy";p.className="panel";
+ p.style.cssText="margin:16px 0 24px;padding:20px;border:1px solid var(--border,#334155);border-radius:16px;background:var(--card,rgba(15,23,42,.55))";
+ p.innerHTML='<h2 style="margin:0 0 6px">Event vs Non-Event Control Study</h2><p class="muted" style="margin:0 0 12px">Compares post-event windows with non-event windows from the same historical market series. This is a descriptive control, not causal attribution.</p><button type="button" id="ecsRun">Run Event / Control Comparison</button><div id="ecsResult" class="muted" aria-live="polite" style="margin-top:12px">Uses the event dates and settings entered in the Event Impact Research panel above.</div><p id="ecsNote" class="muted" style="margin-top:10px">Overlapping event windows are excluded from the control sample. Non-event windows are selected deterministically for reproducibility.</p>';
+ anchor.insertAdjacentElement("afterend",p);
+ const $=id=>document.getElementById(id);
+ $("ecsRun").addEventListener("click",()=>{
+  try{
+   if(typeof dashboardMarketData==="undefined"||!dashboardMarketData)throw new Error("Historical market data not loaded.");
+   const key=$("eirMarket")?.value||"gold_futures",raw=dashboardMarketData[key]?.candles;if(!Array.isArray(raw))throw new Error("Selected market data unavailable.");
+   const data=raw.map(x=>({date:String(x.date||"").slice(0,10),close:Number(x.close)})).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&Number.isFinite(x.close)&&x.close>0).sort((a,b)=>a.date.localeCompare(b.date));
+   const pre=Math.max(1,Math.min(60,Math.floor(+$("eirPre")?.value||5))),post=Math.max(1,Math.min(60,Math.floor(+$("eirPost")?.value||5)));
+   const events=($("eirEvents")?.value||"").split(/\r?\n/).map(x=>x.split(",")[0].trim()).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x));
+   if(!events.length)throw new Error("Pehle event dates enter karein.");
+   const ret=data.map((x,i)=>i?x.close/data[i-1].close-1:0),idx=events.map(d=>data.findIndex(x=>x.date>=d)).filter(i=>i>=pre&&i>=0&&i+post<data.length);
+   const unique=[...new Set(idx)].sort((a,b)=>a-b);if(!unique.length)throw new Error("No valid event windows in selected history.");
+   const eventWindows=unique.map(i=>({i,from:i,to:i+post})),eventMask=new Set();eventWindows.forEach(w=>{for(let j=w.from;j<=w.to;j++)eventMask.add(j)});
+   const control=[];for(let i=pre;i+post<data.length;i++){let overlap=false;for(let j=i;j<=i+post;j++)if(eventMask.has(j)){overlap=true;break}if(!overlap)control.push(i)}
+   const chosen=[];const target=Math.min(control.length,Math.max(eventWindows.length*20,100));let state=20261208;const rand=()=>{state=(1664525*state+1013904223)>>>0;return state/4294967296};
+   const pool=control.slice();while(chosen.length<target&&pool.length){const k=Math.floor(rand()*pool.length);chosen.push(pool.splice(k,1)[0])}
+   const summarize=arr=>{const daily=arr.flatMap(i=>ret.slice(i,i+post+1)),means=arr.map(i=>data[i+post].close/data[i-1].close-1),vols=arr.map(i=>{const a=ret.slice(i,i+post+1),m=a.reduce((s,x)=>s+x,0)/a.length;return Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/Math.max(1,a.length-1))*Math.sqrt(252)*100});const avg=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:0;return {n:arr.length,ret:avg(means)*100,vol:avg(vols),positive:means.filter(x=>x>0).length/Math.max(1,means.length)*100,returns:means}};
+   const e=summarize(unique),c=summarize(chosen);const diff=e.ret-c.ret,vd=e.vol-c.vol;
+   $("ecsResult").innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px">'+[['Event windows',e.n],['Control windows',c.n],['Event avg post return',e.ret.toFixed(2)+'%'],['Control avg return',c.ret.toFixed(2)+'%'],['Return difference',diff.toFixed(2)+' pp'],['Event / control post vol',e.vol.toFixed(2)+'% / '+c.vol.toFixed(2)+'%'],['Positive event windows',e.positive.toFixed(1)+'%'],['Positive control windows',c.positive.toFixed(1)+'%']].map(x=>'<div class="card"><small>'+x[0]+'</small><h3 style="font-size:1.05rem">'+x[1]+'</h3></div>').join("")+'</div><p><b>'+ (diff>0?"Event sample outperformed":diff<0?"Event sample underperformed":"Event and control returns were similar")+' the selected non-event sample in this historical window.</b></p>';
+   $("ecsNote").textContent="Control windows: "+c.n+"; event windows: "+e.n+". Event windows overlapping any supplied event window were excluded from controls. Control windows are sampled without replacement using fixed seed 20261208. Difference is descriptive only; event selection, confounders, sample size and overlapping market regimes limit inference.";
+  }catch(e){$("ecsResult").textContent=e.message||String(e)}
+ });
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(initEventControlStudy,2800));else setTimeout(initEventControlStudy,2800);
+})();
