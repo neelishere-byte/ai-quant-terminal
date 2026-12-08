@@ -375,6 +375,14 @@ th{color:var(--mint);font-weight:750;background:#101a2b}
  <button id="runPortfolioRiskAudit" type="button">Run Portfolio Risk Audit</button>
  <button id="exportPortfolioRiskAudit" type="button">Export Risk CSV</button>
  <div id="portfolioRiskResults"></div>
+<div class="card" style="margin-top:18px">
+ <h3>News & Economic Event Lab · Event Study + Market Shock Scanner</h3>
+ <p class="muted">Paste a verified event calendar CSV with columns date,event and optional market,impact. Event study is descriptive, aligns events to the next available trading session, and measures pre/post moves. Shock scanner finds statistically unusual daily moves from bundled OHLC data. No fabricated news feed or live headlines.</p>
+ <label for="eventCalendarCsv">Event calendar CSV</label>
+ <textarea id="eventCalendarCsv" rows="5" style="width:100%;font-family:monospace" placeholder="date,event,market,impact&#10;2026-11-05,Fed rate decision,all,high&#10;2026-11-12,US CPI,Gold Futures,high"></textarea>
+ <div class="row" style="gap:8px;flex-wrap:wrap"><button id="runEventStudy" type="button">Run Event Study</button><button id="runMarketShockScan" type="button">Scan Market Shocks</button><button id="exportEventLab" type="button">Export Event Lab CSV</button></div>
+ <div id="eventLabResults"></div>
+</div>
 </div>
 </div>
 
@@ -1456,6 +1464,9 @@ document.getElementById("runMultiMarketBacktest")?.addEventListener("click",runM
 
 document.getElementById("runAIStrategyWalkForward")?.addEventListener("click",runAIStrategyWalkForward);
 document.getElementById("runPortfolioRiskAudit")?.addEventListener("click",runPortfolioRiskAudit);
+document.getElementById("runEventStudy")?.addEventListener("click",runEventStudy);
+document.getElementById("runMarketShockScan")?.addEventListener("click",runMarketShockScan);
+document.getElementById("exportEventLab")?.addEventListener("click",exportEventLab);
 document.getElementById("exportPortfolioRiskAudit")?.addEventListener("click",exportPortfolioRiskAudit);
 document.getElementById("exportAIStrategyWalkForward")?.addEventListener("click",exportAIStrategyWalkForward);
 document.getElementById("runCrossMarketRegime")?.addEventListener("click",runCrossMarketRegime);
@@ -1586,6 +1597,57 @@ function exportPortfolioRiskAudit(){
  const rows=[["metric","value"],["from",r.from],["to",r.to],["common_sessions",r.commonSessions],["equal_weight_return_pct",r.portfolioReturn],["annualized_volatility_pct",r.annVol],["max_drawdown_pct",r.maxDD],["historical_var95_daily_pct",r.var95],["expected_shortfall95_daily_pct",r.es95],...r.assetRows.map(x=>["market_"+x.market,JSON.stringify(x)]),...r.correlations.map(x=>["correlation_"+x.pair,x.correlation])];
  const csv=rows.map(a=>a.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\n");
  const blob=new Blob([csv],{type:"text/csv"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="portfolio-risk-audit.csv";a.click();URL.revokeObjectURL(url);
+}
+
+
+function parseEventCsv(text){
+ const lines=String(text||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ if(lines.length<2)return [];
+ const parseLine=line=>{const a=[];let v="",q=false;for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'&&line[i+1]==='"'&&q){v+='"';i++;}else if(c==='"')q=!q;else if(c===","&&!q){a.push(v.trim());v="";}else v+=c;}a.push(v.trim());return a;};
+ const h=parseLine(lines[0]).map(x=>x.toLowerCase());
+ return lines.slice(1).map(line=>{const a=parseLine(line),o={};h.forEach((k,i)=>o[k]=a[i]||"");return o;}).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x.date||"")&&(x.event||"").trim());
+}
+function runEventStudy(){
+ const out=document.getElementById("eventLabResults"),events=parseEventCsv(document.getElementById("eventCalendarCsv").value),markets=dashboardMarketData||{},keys=["gold_futures","silver","crude_oil","nifty50","bitcoin"],labels={gold_futures:"Gold Futures",silver:"Silver",crude_oil:"Crude Oil",nifty50:"NIFTY 50",bitcoin:"Bitcoin"},rows=[];
+ if(!events.length){out.innerHTML='<p class="muted">CSV mein valid date,event rows add karein. Date format YYYY-MM-DD hona chahiye.</p>';return;}
+ for(const e of events)for(const key of keys){
+  const label=labels[key],wanted=(e.market||"all").toLowerCase();
+  if(wanted!=="all"&&wanted!==key&&wanted!==label.toLowerCase()&&wanted!==(markets[key]?.ticker||"").toLowerCase())continue;
+  const raw=markets[key]?.candles;if(!Array.isArray(raw))continue;
+  const d=raw.map(x=>({date:String(x.date||""),open:+x.open,high:+x.high,low:+x.low,close:+x.close})).filter(x=>x.date&&[x.open,x.high,x.low,x.close].every(Number.isFinite)&&x.close>0).sort((a,b)=>a.date.localeCompare(b.date));
+  let idx=d.findIndex(x=>x.date>=e.date);if(idx<5||idx<0||idx+5>=d.length)continue;
+  const base=d[idx-1].close,atEvent=d[idx].close;
+  const ret=n=>(d[idx+n].close/base-1)*100;
+  const post1=(d[idx+1].close/atEvent-1)*100,post3=(d[idx+3].close/atEvent-1)*100,post5=(d[idx+5].close/atEvent-1)*100;
+  let maxUp=-Infinity,maxDown=Infinity;for(let j=0;j<=5;j++){const r=(d[idx+j].close/atEvent-1)*100;maxUp=Math.max(maxUp,r);maxDown=Math.min(maxDown,r);}
+  let preAbs=0;for(let j=idx-20;j<idx;j++)preAbs+=Math.abs(d[j].close/d[j-1].close-1)*100;
+  rows.push({event:e.event,date:e.date,session:d[idx].date,market:label,ticker:markets[key]?.ticker||key,impact:e.impact||"",pre20AbsAvg:preAbs/20,eventDay:(atEvent/d[idx-1].close-1)*100,post1,post3,post5,maxFavorable:maxUp,maxAdverse:maxDown,window5:ret(5)});
+ }
+ window.latestEventLab=rows;
+ const f=x=>Number.isFinite(x)?x.toFixed(2):"—";
+ out.innerHTML=rows.length?'<p><b>Event observations: '+rows.length+'</b> · '+events.length+' calendar events supplied · matched to next trading session</p><div style="overflow:auto"><table><tr><th>Event</th><th>Event Date</th><th>Market</th><th>Matched Session</th><th>Event Day</th><th>Post 1D</th><th>Post 3D</th><th>Post 5D</th><th>Max Favorable</th><th>Max Adverse</th></tr>'+rows.map(r=>'<tr><td>'+r.event.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))+'</td><td>'+r.date+'</td><td>'+r.market+'</td><td>'+r.session+'</td><td>'+f(r.eventDay)+'%</td><td>'+f(r.post1)+'%</td><td>'+f(r.post3)+'%</td><td>'+f(r.post5)+'%</td><td>'+f(r.maxFavorable)+'%</td><td>'+f(r.maxAdverse)+'%</td></tr>').join('')+'</table></div><p class="muted">Post returns start at event-session close. Max favorable/adverse are close-to-close excursions over the next five sessions, not intraday extremes. Event association does not establish causation.</p>':'<p class="muted">No events had sufficient matching market history. Ensure the supplied dates overlap the loaded datasets.</p>';
+}
+function runMarketShockScan(){
+ const out=document.getElementById("eventLabResults"),markets=dashboardMarketData||{},keys=["gold_futures","silver","crude_oil","nifty50","bitcoin"],labels={gold_futures:"Gold Futures",silver:"Silver",crude_oil:"Crude Oil",nifty50:"NIFTY 50",bitcoin:"Bitcoin"},rows=[];
+ for(const key of keys){
+  const raw=markets[key]?.candles;if(!Array.isArray(raw))continue;
+  const d=raw.map(x=>({date:String(x.date||""),close:+x.close})).filter(x=>x.date&&Number.isFinite(x.close)&&x.close>0).sort((a,b)=>a.date.localeCompare(b.date));
+  const returns=[];for(let i=1;i<d.length;i++)returns.push({date:d[i].date,r:d[i].close/d[i-1].close-1});
+  for(let i=60;i<returns.length-5;i++){
+   const hist=returns.slice(i-60,i).map(x=>x.r),mean=hist.reduce((a,b)=>a+b,0)/hist.length,sd=Math.sqrt(hist.reduce((a,b)=>a+(b-mean)**2,0)/(hist.length-1));
+   if(!sd)continue;const z=(returns[i].r-mean)/sd;
+   if(Math.abs(z)>=2.5){const fwd=n=>(d[i+1+n].close/d[i+1].close-1)*100;rows.push({market:labels[key],ticker:markets[key]?.ticker||key,date:returns[i].date,daily:returns[i].r*100,z,forward1:fwd(0),forward5:fwd(4)});}
+  }
+ }
+ rows.sort((a,b)=>Math.abs(b.z)-Math.abs(a.z));window.latestMarketShockScan=rows;
+ const f=x=>Number.isFinite(x)?x.toFixed(2):"—";
+ out.innerHTML=rows.length?'<p><b>Statistical shock flags: '+rows.length+'</b> · rolling 60-session baseline · threshold |z| ≥ 2.5</p><div style="overflow:auto"><table><tr><th>Market</th><th>Date</th><th>Daily Move</th><th>Z-score</th><th>Next 1D</th><th>Next 5D</th></tr>'+rows.slice(0,100).map(r=>'<tr><td>'+r.market+'</td><td>'+r.date+'</td><td>'+f(r.daily)+'%</td><td>'+f(r.z)+'</td><td>'+f(r.forward1)+'%</td><td>'+f(r.forward5)+'%</td></tr>').join('')+'</table></div><p class="muted">A shock flag is a statistical outlier, not proof of a news event. Forward returns are descriptive and are not predictive signals. Showing up to 100 largest absolute z-scores.</p>':'<p class="muted">No shocks met the threshold in available history.</p>';
+}
+function exportEventLab(){
+ const ev=window.latestEventLab||[],sh=window.latestMarketShockScan||[],rows=[["type","market","date","event_or_ticker","event_day_pct","post_1d_pct","post_3d_pct","post_5d_pct","daily_move_pct","z_score"]];
+ for(const r of ev)rows.push(["event",r.market,r.date,r.event,r.eventDay,r.post1,r.post3,r.post5,"",""]);
+ for(const r of sh)rows.push(["shock",r.market,r.date,r.ticker,"","","",r.forward5,r.daily,r.z]);
+ if(rows.length===1)return;const csv=rows.map(a=>a.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\n"),blob=new Blob([csv],{type:"text/csv"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="news-economic-event-lab.csv";a.click();URL.revokeObjectURL(url);
 }
 
 function runCrossMarketRegime(){
