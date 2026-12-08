@@ -2,7 +2,7 @@
 """Merge validated collector CSVs into the dashboard's published market schema."""
 import json
 import math
-from datetime import datetime, timezone
+from datetime import datetime, timezone, date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,6 +39,8 @@ def main():
                 if not day:
                     continue
                 try:
+                    normalized_day = str(day)[:10]
+                    date.fromisoformat(normalized_day)
                     values = {k.lower(): float(row[k]) for k in ("Open", "High", "Low", "Close")}
                 except (KeyError, TypeError, ValueError):
                     continue
@@ -48,9 +50,10 @@ def main():
                     continue
                 if values["low"] > min(values["open"], values["close"], values["high"]):
                     continue
-                rows.append({"date": str(day)[:10], **values})
+                rows.append({"date": normalized_day, **values})
         rows.sort(key=lambda x: x["date"])
-        if len(rows) < 100 or len({x["date"] for x in rows}) != len(rows):
+        if (len(rows) < 100 or len({x["date"] for x in rows}) != len(rows)
+                or any(rows[i]["date"] >= rows[i + 1]["date"] for i in range(len(rows) - 1))):
             failed.append(ticker)
             continue
         key = ALIASES.get(ticker, ticker.replace("^", "").replace("=", "_").replace("-", "_").replace(".", "_").lower())
