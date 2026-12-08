@@ -336,3 +336,36 @@ function initCustomMarketShockLab(){
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(initCustomMarketShockLab,1400));else setTimeout(initCustomMarketShockLab,1400);
 })();
+(function(){
+function initDynamicPositionSizer(){
+ if(document.getElementById("dynamicPositionSizer"))return;
+ const anchor=document.getElementById("customMarketShockLab")||document.getElementById("integratedPortfolioStress");if(!anchor)return;
+ const p=document.createElement("section");p.id="dynamicPositionSizer";p.className="panel";
+ p.style.cssText="margin:16px 0 24px;padding:20px;border:1px solid var(--border,#334155);border-radius:16px;background:var(--card,rgba(15,23,42,.55))";
+ p.innerHTML='<h2 style="margin:0 0 6px">Dynamic Risk-Based Position Sizing</h2><p class="muted" style="margin:0 0 14px">Calculate a position size from stop distance, per-unit point value, transaction costs, portfolio risk and daily loss capacity. Generic units only — not broker contract or lot sizing.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px">'+[
+ ["Capital ($)","dpsCapital","10000","0.01"],["Risk per trade (%)","dpsRisk","0.25","0.01"],["Max allocation (%)","dpsAlloc","20","0.1"],["Entry price","dpsEntry","100","0.0001"],["Stop price","dpsStop","98","0.0001"],["Point value per unit","dpsPoint","1","0.0001"],["Round-trip cost per unit ($)","dpsCost","0.05","0.0001"],["Existing open risk ($)","dpsOpen","0","0.01"],["Today realized P&L ($)","dpsRealized","0","0.01"],["Daily loss limit (%)","dpsDaily","2","0.01"],["Quantity step","dpsStep","0.01","0.000001"]
+ ].map(x=>'<label style="display:block">'+x[0]+'<input id="'+x[1]+'" type="number" step="'+x[3]+'" value="'+x[2]+'" style="width:100%;box-sizing:border-box"></label>').join("")+'</div><div style="display:flex;gap:10px;flex-wrap:wrap;margin:14px 0"><button type="button" id="dpsCalc">Calculate Safe Quantity</button><button type="button" class="secondary" id="dpsCsv">Export Sizing CSV</button></div><div id="dpsResult" class="muted" aria-live="polite">Enter trade and account inputs, then calculate.</div><p class="muted" style="margin:10px 0 0">Sizing assumes linear P&L and the entered per-unit point value. Gaps, slippage beyond entered costs, leverage, margin, contract multipliers and broker minimums may change actual risk. Always verify against broker specifications.</p>';
+ anchor.insertAdjacentElement("afterend",p);
+ const $=id=>document.getElementById(id);let last=null;
+ function calc(){
+  const v={capital:+$("dpsCapital").value,risk:+$("dpsRisk").value,alloc:+$("dpsAlloc").value,entry:+$("dpsEntry").value,stop:+$("dpsStop").value,point:+$("dpsPoint").value,cost:+$("dpsCost").value,open:+$("dpsOpen").value,realized:+$("dpsRealized").value,daily:+$("dpsDaily").value,step:+$("dpsStep").value};
+  if(Object.values(v).some(x=>!Number.isFinite(x))||v.capital<=0||v.risk<=0||v.risk>100||v.alloc<=0||v.alloc>100||v.entry<=0||v.stop<=0||v.entry===v.stop||v.point<=0||v.cost<0||v.open<0||v.daily<=0||v.daily>100||v.step<=0){$("dpsResult").textContent="Inputs check karein: capital, prices, point value aur step positive hon; risk/allocation/daily limits 0–100% mein hon.";last=null;return}
+  const perUnit=Math.abs(v.entry-v.stop)*v.point+v.cost;
+  const tradeBudget=v.capital*v.risk/100;
+  const dailyLimit=v.capital*v.daily/100;
+  const dailyLoss=Math.max(0,-v.realized);
+  const dailyRemaining=Math.max(0,dailyLimit-dailyLoss-v.open);
+  const riskAvailable=Math.max(0,Math.min(tradeBudget,dailyRemaining-v.open));
+  const allocationCash=v.capital*v.alloc/100;
+  const raw=Math.min(riskAvailable/perUnit,allocationCash/v.entry);
+  const qty=Math.floor((raw+1e-10)/v.step)*v.step;
+  const riskUsed=qty*perUnit,notional=qty*v.entry,remainingDaily=Math.max(0,dailyLimit-dailyLoss-v.open-riskUsed);
+  const fmt=x=>x.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+  last={...v,perUnit,tradeBudget,dailyLimit,dailyRemaining,riskAvailable,allocationCash,raw,qty,riskUsed,notional,remainingDaily};
+  $("dpsResult").innerHTML='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px">'+[['Suggested quantity',qty.toFixed(6)],['Estimated stop risk','$'+fmt(riskUsed)],['Position notional','$'+fmt(notional)],['Risk budget available','$'+fmt(riskAvailable)],['Daily loss capacity left','$'+fmt(remainingDaily)]].map(x=>'<div class="card"><small>'+x[0]+'</small><h3>'+x[1]+'</h3></div>').join("")+'</div><p style="margin:12px 0 0"><b>'+(qty>0?'Sizing calculated — verify broker contract specs before use.':'NO TRADE — risk capacity or allocation cap is insufficient.')+'</b></p><p class="muted">Per-unit stop risk: $'+fmt(perUnit)+' · Trade risk cap: $'+fmt(tradeBudget)+' · Daily loss limit: $'+fmt(dailyLimit)+' · Daily loss already used (realized + open risk): $'+fmt(dailyLoss+v.open)+'</p>';
+ }
+ $("dpsCalc").addEventListener("click",calc);
+ $("dpsCsv").addEventListener("click",()=>{if(!last)calc();if(!last)return;const rows=[["Metric","Value"],["Suggested quantity",last.qty],["Estimated stop risk USD",last.riskUsed],["Position notional USD",last.notional],["Risk available USD",last.riskAvailable],["Daily remaining after trade USD",last.remainingDaily],["Per unit stop risk USD",last.perUnit],["Entry price",last.entry],["Stop price",last.stop],["Point value per unit",last.point],["Round trip cost per unit USD",last.cost]];const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\r\n");const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="dynamic-position-sizing.csv";a.click();URL.revokeObjectURL(url)});
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>setTimeout(initDynamicPositionSizer,1700));else setTimeout(initDynamicPositionSizer,1700);
+})();
