@@ -116,7 +116,7 @@ def run_slice(candles: list[dict[str, Any]], start: int, end: int, cfg: dict[str
                 stop_distance = cfg["stop_atr"] * vol
                 risk_cash = equity * cfg["risk_pct"] / 100.0
                 units_by_risk = risk_cash / stop_distance
-                units_by_cash = equity / (entry * (1.0 + fee_rate))
+                units_by_cash = equity / (max(abs(entry), 1e-9) * (1.0 + fee_rate))
                 units = min(units_by_risk, units_by_cash)
                 if units > 0 and math.isfinite(units):
                     position = {
