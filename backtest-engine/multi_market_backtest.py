@@ -99,7 +99,7 @@ def run_slice(candles: list[dict[str, Any]], start: int, end: int, cfg: dict[str
                 gross = (fill - position["entry"]) * position["units"]
                 exit_fee = fill * position["units"] * fee_rate
                 net = gross - exit_fee - position["entry_fee"]
-                equity += gross - exit_fee
+                equity += net
                 trades.append({
                     "entry_date": position["entry_date"], "exit_date": c["date"],
                     "entry": round(position["entry"], 6), "exit": round(fill, 6),
@@ -141,7 +141,7 @@ def run_slice(candles: list[dict[str, Any]], start: int, end: int, cfg: dict[str
         gross = (fill - position["entry"]) * position["units"]
         exit_fee = fill * position["units"] * fee_rate
         net = gross - exit_fee - position["entry_fee"]
-        equity += gross - exit_fee
+        equity += net
         trades.append({
             "entry_date": position["entry_date"], "exit_date": c["date"],
             "entry": round(position["entry"], 6), "exit": round(fill, 6),
