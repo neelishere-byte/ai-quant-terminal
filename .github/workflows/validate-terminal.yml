@@ -105,8 +105,10 @@ jobs:
                       raise SystemExit(f"{name}: duplicate candle date {candle['date']}")
                   seen.add(candle["date"])
                   values = [candle[k] for k in ("open", "high", "low", "close")]
-                  if not all(isinstance(v, (int, float)) and math.isfinite(v) and v > 0 for v in values):
-                      raise SystemExit(f"{name}: OHLC values must be finite positive numbers")
+                  # Futures can legitimately trade at zero or negative prices
+                  # (notably some energy contracts); reject non-finite values, not negatives.
+                  if not all(isinstance(v, (int, float)) and math.isfinite(v) for v in values):
+                      raise SystemExit(f"{name}: OHLC values must be finite numbers")
                   if candle["high"] < max(candle["open"], candle["close"], candle["low"]):
                       raise SystemExit(f"{name}: invalid high/low range")
                   if candle["low"] > min(candle["open"], candle["close"], candle["high"]):
